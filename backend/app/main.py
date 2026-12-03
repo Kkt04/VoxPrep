@@ -21,13 +21,17 @@ def create_app() -> FastAPI:
     app = FastAPI(title="VoxPrep AI API", version="0.2.0")
 
     try:
-        origins = [o.strip() for o in get_settings().cors_origins.split(",") if o.strip()]
+        s = get_settings()
+        origins = [o.strip() for o in s.cors_origins.split(",") if o.strip()]
+        is_dev = s.app_env in ("development", "dev", "local")
     except RuntimeError:
-        origins = ["http://localhost:3000", "http://127.0.0.1:3000"]
+        origins = ["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:3001", "http://127.0.0.1:3001"]
+        is_dev = False
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=origins,
+        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)(:\d+)?$" if is_dev else None,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
