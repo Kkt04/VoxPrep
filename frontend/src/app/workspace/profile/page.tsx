@@ -219,7 +219,7 @@ function ProfileWorkspaceContent() {
           </p>
         </div>
 
-        <div className="flex rounded-lg border border-borderc bg-surface-card p-1">
+        <div className="flex rounded-full border border-borderc bg-surface-card p-1 shadow-sm">
           {[
             { id: "profile", label: "Profile", icon: UserCircle2 },
             { id: "resumes", label: `Resumes (${resumes.length})`, icon: FileText },
@@ -231,9 +231,9 @@ function ProfileWorkspaceContent() {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id as "profile" | "resumes" | "jd")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
                   tab === item.id
-                    ? "bg-indigo-600 text-white"
+                    ? "bg-[#286FEC] text-white shadow-sm"
                     : "text-content-secondary hover:text-content-primary"
                 }`}
               >
@@ -377,7 +377,7 @@ function ProfileWorkspaceContent() {
                       Text and technical skills are automatically extracted for interview grounding and JD matching.
                     </p>
                   </div>
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#286FEC] px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-[#1D5FD4]">
                     <Upload className="h-4 w-4" />
                     {uploadingResume ? "Uploading..." : "Upload Resume"}
                     <input

@@ -12,7 +12,12 @@ export function Card({
   children: React.ReactNode;
 }) {
   return (
-    <div className={cn("rounded-xl border border-borderc bg-surface-card shadow-sm", className)}>
+    <div
+      className={cn(
+        "rounded-2xl border border-borderc bg-surface-card shadow-sm transition-colors",
+        className
+      )}
+    >
       {children}
     </div>
   );
@@ -30,7 +35,12 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-start justify-between gap-3 border-b border-borderc px-5 py-4", className)}>
+    <div
+      className={cn(
+        "flex flex-wrap items-start justify-between gap-3 border-b border-borderc px-5 py-4 sm:px-6",
+        className
+      )}
+    >
       <div>
         <h2 className="text-sm font-semibold tracking-tight text-content-primary">{title}</h2>
         {description && <p className="mt-0.5 text-xs text-content-muted">{description}</p>}
@@ -46,6 +56,7 @@ export function Button({
   variant = "primary",
   size = "md",
   loading = false,
+  pill = false,
   className,
   children,
   disabled,
@@ -54,18 +65,20 @@ export function Button({
   variant?: ButtonVariant;
   size?: "sm" | "md" | "lg";
   loading?: boolean;
+  pill?: boolean;
 }) {
   return (
     <button
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50",
-        size === "sm" && "h-8 px-3 text-xs",
+        "inline-flex items-center justify-center gap-2 font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#286FEC] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50",
+        pill ? "rounded-full" : "rounded-full sm:rounded-xl",
+        size === "sm" && "h-8 px-3.5 text-xs",
         size === "md" && "h-9 px-4 text-sm",
-        size === "lg" && "h-10 px-5 text-sm",
-        variant === "primary" && "bg-indigo-600 text-white hover:bg-indigo-500",
+        size === "lg" && "h-11 px-6 text-sm",
+        variant === "primary" && "bg-[#286FEC] text-white shadow-sm hover:bg-[#1D5FD4]",
         variant === "secondary" &&
-          "border border-borderc bg-surface-elevated text-content-primary hover:border-borderc-strong hover:bg-surface-inset",
+          "border border-borderc bg-surface-card text-content-primary hover:border-borderc-strong hover:bg-surface-elevated",
         variant === "ghost" && "text-content-secondary hover:bg-surface-elevated hover:text-content-primary",
         variant === "danger" && "bg-rose-600 text-white hover:bg-rose-500",
         className
@@ -92,12 +105,12 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
         tone === "neutral" && "border-borderc bg-surface-elevated text-content-secondary",
-        tone === "accent" && "border-indigo-500/30 bg-indigo-500/10 text-indigo-400",
-        tone === "success" && "border-emerald-500/30 bg-emerald-500/10 text-emerald-500",
-        tone === "warning" && "border-amber-500/30 bg-amber-500/10 text-amber-500",
-        tone === "danger" && "border-rose-500/30 bg-rose-500/10 text-rose-500",
+        tone === "accent" && "border-[#286FEC]/30 bg-[#286FEC]/10 text-[#286FEC] dark:text-blue-400",
+        tone === "success" && "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+        tone === "warning" && "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+        tone === "danger" && "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400",
         className
       )}
     >
@@ -110,7 +123,7 @@ export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInp
   return (
     <input
       className={cn(
-        "h-9 w-full rounded-lg border border-borderc bg-surface-inset px-3 text-sm text-content-primary placeholder:text-content-muted focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500",
+        "h-10 w-full rounded-xl border border-borderc bg-surface-inset px-3.5 text-sm text-content-primary placeholder:text-content-muted transition-colors focus:border-[#286FEC] focus:bg-surface-card focus:outline-none focus:ring-2 focus:ring-[#286FEC]/20",
         className
       )}
       {...props}
@@ -122,7 +135,7 @@ export function Textarea({ className, ...props }: React.TextareaHTMLAttributes<H
   return (
     <textarea
       className={cn(
-        "w-full rounded-lg border border-borderc bg-surface-inset px-3 py-2 text-sm text-content-primary placeholder:text-content-muted focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500",
+        "w-full rounded-xl border border-borderc bg-surface-inset px-3.5 py-2.5 text-sm text-content-primary placeholder:text-content-muted transition-colors focus:border-[#286FEC] focus:bg-surface-card focus:outline-none focus:ring-2 focus:ring-[#286FEC]/20",
         className
       )}
       {...props}
@@ -134,7 +147,7 @@ export function Select({ className, children, ...props }: React.SelectHTMLAttrib
   return (
     <select
       className={cn(
-        "h-9 w-full rounded-lg border border-borderc bg-surface-inset px-3 text-sm text-content-primary focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500",
+        "h-10 w-full rounded-xl border border-borderc bg-surface-inset px-3 text-sm text-content-primary transition-colors focus:border-[#286FEC] focus:bg-surface-card focus:outline-none focus:ring-2 focus:ring-[#286FEC]/20",
         className
       )}
       {...props}
@@ -144,8 +157,39 @@ export function Select({ className, children, ...props }: React.SelectHTMLAttrib
   );
 }
 
+export function Tabs({
+  tabs,
+  active,
+  onChange,
+}: {
+  tabs: Array<{ id: string; label: string; icon?: React.ReactNode }>;
+  active: string;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <div className="inline-flex flex-wrap rounded-full border border-borderc bg-surface-card p-1 shadow-sm">
+      {tabs.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          onClick={() => onChange(t.id)}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors",
+            active === t.id
+              ? "bg-[#286FEC] text-white shadow-sm"
+              : "text-content-secondary hover:text-content-primary"
+          )}
+        >
+          {t.icon}
+          <span>{t.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-md bg-surface-elevated", className)} />;
+  return <div className={cn("animate-pulse rounded-xl bg-surface-elevated", className)} />;
 }
 
 export function EmptyState({
@@ -164,15 +208,15 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-xl border border-dashed border-borderc px-6 py-10 text-center",
+        "flex flex-col items-center justify-center rounded-2xl border border-dashed border-borderc bg-surface-inset/50 px-6 py-10 text-center",
         className
       )}
     >
-      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-borderc bg-surface-elevated text-content-muted">
+      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-borderc bg-surface-card text-[#286FEC] shadow-sm">
         {icon}
       </div>
-      <p className="text-sm font-medium text-content-primary">{title}</p>
-      <p className="mt-1 max-w-md text-xs text-content-muted">{description}</p>
+      <p className="text-sm font-semibold text-content-primary">{title}</p>
+      <p className="mt-1 max-w-md text-xs leading-relaxed text-content-muted">{description}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -186,9 +230,9 @@ export function ErrorState({
   onRetry?: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/5 px-6 py-10 text-center">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/5 px-6 py-10 text-center">
       <AlertTriangle className="mb-2 h-6 w-6 text-rose-500" />
-      <p className="text-sm font-medium text-content-primary">Something went wrong</p>
+      <p className="text-sm font-semibold text-content-primary">Unable to load data</p>
       <p className="mt-1 max-w-md text-xs text-content-secondary">{message}</p>
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry} className="mt-4">
@@ -217,9 +261,9 @@ export function Modal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true">
-      <div className={cn("w-full rounded-xl border border-borderc bg-surface-card shadow-xl", maxWidth)}>
-        <div className="flex items-start justify-between border-b border-borderc px-5 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true">
+      <div className={cn("w-full rounded-2xl border border-borderc bg-surface-card shadow-2xl", maxWidth)}>
+        <div className="flex items-start justify-between border-b border-borderc px-6 py-4">
           <div>
             <h3 className="text-base font-semibold text-content-primary">{title}</h3>
             {description && <p className="mt-0.5 text-xs text-content-muted">{description}</p>}
@@ -227,13 +271,13 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-content-muted hover:bg-surface-elevated hover:text-content-primary"
+            className="rounded-lg p-1 text-content-muted hover:bg-surface-elevated hover:text-content-primary"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="max-h-[80vh] overflow-y-auto p-5">{children}</div>
+        <div className="max-h-[80vh] overflow-y-auto p-6">{children}</div>
       </div>
     </div>
   );

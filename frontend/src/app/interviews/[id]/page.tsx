@@ -234,20 +234,20 @@ export default function InterviewDetailPage() {
                 <div className="flex flex-col justify-between rounded-xl border border-borderc bg-surface-inset p-4">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs text-content-muted">Overall Score</span>
-                      <span className="text-2xl font-semibold tabular-nums text-indigo-400">
-                        {session.overall_score ?? "—"}/100
+                      <span className="text-xs text-content-muted">Technical Evaluation</span>
+                      <span className="text-xl font-semibold tabular-nums text-[#286FEC]">
+                        {session.technical_score ?? "—"}/100
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-content-muted">Technical</span>
-                      <span className="font-mono font-semibold tabular-nums">{session.technical_score ?? "—"}/100</span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-content-muted">Communication</span>
-                      <span className="font-mono font-semibold tabular-nums">
+                      <span className="text-content-muted">Speech &amp; Communication</span>
+                      <span className="font-mono font-semibold tabular-nums text-emerald-500">
                         {session.communication_score ?? "—"}/100
                       </span>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-borderc pt-2 text-xs">
+                      <span className="text-content-muted">Combined Reference</span>
+                      <span className="font-mono font-semibold tabular-nums">{session.overall_score ?? "—"}/100</span>
                     </div>
                   </div>
 
@@ -285,14 +285,14 @@ export default function InterviewDetailPage() {
                       type="button"
                       onClick={() => setSelectedTurnId(t.id)}
                       className={`w-full px-4 py-3 text-left transition-colors ${
-                        selected ? "bg-indigo-500/10" : "hover:bg-surface-elevated/60"
+                        selected ? "bg-[#286FEC]/10" : "hover:bg-surface-elevated/60"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-content-primary">
                           Q{t.turn_index} · {t.topic}
                           {t.is_followup && (
-                            <span className="ml-1.5 rounded bg-indigo-500/15 px-1.5 py-0.5 text-[10px] text-indigo-400">
+                            <span className="ml-1.5 rounded-full bg-[#286FEC]/15 px-2 py-0.5 text-[10px] text-[#286FEC]">
                               Follow-up
                             </span>
                           )}
@@ -353,16 +353,16 @@ export default function InterviewDetailPage() {
 
                       {/* Scores & Speech Metrics */}
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        <div className="rounded-lg border border-borderc p-3">
-                          <p className="text-[11px] text-content-muted">Overall</p>
-                          <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums">
-                            {activeTurn.overall_score}/100
+                        <div className="rounded-xl border border-borderc p-3">
+                          <p className="text-[11px] text-content-muted">Technical Quality</p>
+                          <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[#286FEC]">
+                            {activeTurn.technical_score}/100
                           </p>
                         </div>
-                        <div className="rounded-lg border border-borderc p-3">
-                          <p className="text-[11px] text-content-muted">Technical</p>
-                          <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums">
-                            {activeTurn.technical_score}/100
+                        <div className="rounded-xl border border-borderc p-3">
+                          <p className="text-[11px] text-content-muted">Communication</p>
+                          <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-emerald-500">
+                            {activeTurn.communication_score}/100
                           </p>
                         </div>
                         <div className="rounded-lg border border-borderc p-3">
@@ -409,7 +409,7 @@ export default function InterviewDetailPage() {
                       <div className="rounded-lg border border-borderc bg-surface-inset p-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-2.5">
-                            <AudioWaveform className="h-4 w-4 text-indigo-400" />
+                            <AudioWaveform className="h-4 w-4 text-[#286FEC]" />
                             <div>
                               <p className="text-xs font-medium text-content-primary">
                                 Microphone Answer Recorder (16kHz WAV)
@@ -448,7 +448,7 @@ export default function InterviewDetailPage() {
                         {recorder.recording && (
                           <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface-card">
                             <div
-                              className="h-full bg-indigo-500 transition-all duration-75"
+                              className="h-full bg-[#286FEC] transition-all duration-75"
                               style={{ width: `${Math.max(5, Math.round(recorder.level * 100))}%` }}
                             />
                           </div>
@@ -461,7 +461,7 @@ export default function InterviewDetailPage() {
                         {recorder.error && <p className="mt-2 text-xs text-rose-400">{recorder.error}</p>}
 
                         <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-borderc pt-3">
-                          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-indigo-400 hover:underline">
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#286FEC] hover:underline">
                             <Upload className="h-3.5 w-3.5" />
                             <span>{uploadedFile ? uploadedFile.name : "Or upload audio file (.wav, .flac, .mp3)"}</span>
                             <input

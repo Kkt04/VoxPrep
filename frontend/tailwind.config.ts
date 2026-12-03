@@ -6,15 +6,24 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"],
+        sans: ["Geist", "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"],
+        serif: ["Playfair Display", "Georgia", "Cambria", "serif"],
         mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       colors: {
+        brand: {
+          DEFAULT: "#286FEC",
+          hover: "#1D5FD4",
+          navy: "#0D1B3E",
+          ice: "#DCE8F8",
+        },
         surface: {
           canvas: "var(--bg-canvas)",
           card: "var(--bg-card)",
           elevated: "var(--bg-elevated)",
           inset: "var(--bg-inset)",
+          navy: "var(--bg-navy)",
+          ice: "var(--bg-ice)",
         },
         borderc: {
           DEFAULT: "var(--border-color)",

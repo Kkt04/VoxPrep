@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, ShieldCheck } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck } from "lucide-react";
 import { AuthSplitLayout } from "@/components/auth/AuthSplitLayout";
 import { getDefaultRouteForRole, useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
@@ -31,7 +31,6 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Local dev demo accounts (fetched only in non-production builds when backend enables ENABLE_DEMO_AUTH=1)
   const [demoAccounts, setDemoAccounts] = useState<DemoAccount[]>([]);
   const [demoOpen, setDemoOpen] = useState(false);
 
@@ -50,9 +49,7 @@ export default function LoginPage() {
           setDemoAccounts(res.accounts);
         }
       })
-      .catch(() => {
-        // Backend disabled demo auth or unavailable; keep hidden
-      });
+      .catch(() => {});
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -72,8 +69,7 @@ export default function LoginPage() {
       const authed = await login(trimmed, password, rememberMe);
       toast("success", "Welcome back", `Signed in as ${authed.name} (${authed.role}).`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Invalid email or password.";
-      setError(msg);
+      setError(err instanceof Error ? err.message : "Invalid email or password.");
     } finally {
       setSubmitting(false);
     }
@@ -103,7 +99,9 @@ export default function LoginPage() {
   return (
     <AuthSplitLayout>
       <div>
-        <h2 className="text-2xl font-semibold tracking-tight text-content-primary">Welcome back</h2>
+        <h2 className="text-2xl font-semibold tracking-tight text-content-primary">
+          Welcome <span className="font-editorial italic text-[#286FEC]">back</span>
+        </h2>
         <p className="mt-1.5 text-sm text-content-secondary">
           Sign in to access your interviews, speech diagnostics, and evaluation workspace.
         </p>
@@ -113,16 +111,19 @@ export default function LoginPage() {
             <label htmlFor="login-email" className="mb-1.5 block text-xs font-medium text-content-secondary">
               Email address
             </label>
-            <Input
-              id="login-email"
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="h-10"
-              required
-            />
+            <div className="relative">
+              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" />
+              <Input
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="h-11 pl-10"
+                required
+              />
+            </div>
           </div>
 
           <div>
@@ -130,6 +131,7 @@ export default function LoginPage() {
               Password
             </label>
             <div className="relative">
+              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" />
               <Input
                 id="login-password"
                 type={showPassword ? "text" : "password"}
@@ -137,13 +139,13 @@ export default function LoginPage() {
                 placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="h-10 pr-10"
+                className="h-11 pl-10 pr-10"
                 required
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-content-muted hover:text-content-primary"
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-content-muted hover:text-content-primary"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -157,7 +159,7 @@ export default function LoginPage() {
                 type="checkbox"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-borderc accent-indigo-600"
+                className="h-3.5 w-3.5 rounded border-borderc accent-[#286FEC]"
               />
               <span>Remember me for 7 days</span>
             </label>
@@ -166,34 +168,33 @@ export default function LoginPage() {
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-500 dark:text-rose-400"
+              className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-500 dark:text-rose-400"
             >
               {error}
             </div>
           )}
 
-          <Button type="submit" size="lg" loading={submitting} className="w-full">
+          <Button type="submit" pill size="lg" loading={submitting} className="w-full">
             Sign in
           </Button>
         </form>
 
         <p className="mt-6 text-center text-xs text-content-muted">
           Don&apos;t have an account?{" "}
-          <Link href="/register" className="font-medium text-indigo-500 hover:underline dark:text-indigo-400">
+          <Link href="/register" className="font-medium text-[#286FEC] hover:underline">
             Create a new account
           </Link>
         </p>
 
-        {/* Local Development Demo Accounts (rendered strictly in non-production builds when backend enables it) */}
         {IS_DEV && demoAccounts.length > 0 && (
-          <div className="mt-7 rounded-xl border border-borderc bg-surface-card">
+          <div className="mt-7 overflow-hidden rounded-2xl border border-borderc bg-surface-card shadow-sm">
             <button
               type="button"
               onClick={() => setDemoOpen((o) => !o)}
-              className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-surface-elevated/50"
+              className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-surface-elevated/60"
             >
               <div className="flex items-center gap-2">
-                <KeyRound className="h-3.5 w-3.5 text-indigo-400" />
+                <KeyRound className="h-3.5 w-3.5 text-[#286FEC]" />
                 <span className="text-xs font-semibold text-content-primary">Local Demo Accounts</span>
                 <Badge tone="warning">Dev only</Badge>
               </div>
@@ -214,7 +215,7 @@ export default function LoginPage() {
                   {demoAccounts.map((acct) => (
                     <div
                       key={acct.email}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-borderc bg-surface-inset px-3 py-2"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-borderc bg-surface-inset px-3 py-2"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
@@ -229,6 +230,7 @@ export default function LoginPage() {
                       </div>
                       <Button
                         type="button"
+                        pill
                         variant="secondary"
                         size="sm"
                         onClick={() => applyDemoAccount(acct)}

@@ -389,7 +389,7 @@ export default function SpeechLabPage() {
                         type="button"
                         onClick={() => setSelectedSampleId(s.id)}
                         className={`w-full px-4 py-3 text-left transition-colors ${
-                          selectedSampleId === s.id ? "bg-indigo-500/10" : "hover:bg-surface-elevated/60"
+                          selectedSampleId === s.id ? "bg-[#286FEC]/10" : "hover:bg-surface-elevated/60"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">

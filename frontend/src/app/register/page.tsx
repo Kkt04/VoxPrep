@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Circle, Eye, EyeOff } from "lucide-react";
+import { Check, Circle, Eye, EyeOff, Lock, Mail, User } from "lucide-react";
 import { AuthSplitLayout } from "@/components/auth/AuthSplitLayout";
 import { getDefaultRouteForRole, useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
@@ -89,7 +89,9 @@ export default function RegisterPage() {
   return (
     <AuthSplitLayout>
       <div>
-        <h2 className="text-2xl font-semibold tracking-tight text-content-primary">Create your account</h2>
+        <h2 className="text-2xl font-semibold tracking-tight text-content-primary">
+          Create your <span className="font-editorial italic text-[#286FEC]">account</span>
+        </h2>
         <p className="mt-1.5 text-sm text-content-secondary">
           Start running AI-powered mock interviews and tracking your speech metrics.
         </p>
@@ -99,32 +101,38 @@ export default function RegisterPage() {
             <label htmlFor="reg-name" className="mb-1.5 block text-xs font-medium text-content-secondary">
               Full name
             </label>
-            <Input
-              id="reg-name"
-              type="text"
-              autoComplete="name"
-              placeholder="Alex Rivera"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="h-10"
-              required
-            />
+            <div className="relative">
+              <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" />
+              <Input
+                id="reg-name"
+                type="text"
+                autoComplete="name"
+                placeholder="Alex Rivera"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="h-11 pl-10"
+                required
+              />
+            </div>
           </div>
 
           <div>
             <label htmlFor="reg-email" className="mb-1.5 block text-xs font-medium text-content-secondary">
               Email address
             </label>
-            <Input
-              id="reg-email"
-              type="email"
-              autoComplete="email"
-              placeholder="alex@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="h-10"
-              required
-            />
+            <div className="relative">
+              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" />
+              <Input
+                id="reg-email"
+                type="email"
+                autoComplete="email"
+                placeholder="alex@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="h-11 pl-10"
+                required
+              />
+            </div>
           </div>
 
           <div>
@@ -132,6 +140,7 @@ export default function RegisterPage() {
               Password
             </label>
             <div className="relative">
+              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" />
               <Input
                 id="reg-password"
                 type={showPassword ? "text" : "password"}
@@ -139,13 +148,13 @@ export default function RegisterPage() {
                 placeholder="Create a strong password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="h-10 pr-10"
+                className="h-11 pl-10 pr-10"
                 required
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-content-muted hover:text-content-primary"
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-content-muted hover:text-content-primary"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -158,6 +167,7 @@ export default function RegisterPage() {
               Confirm password
             </label>
             <div className="relative">
+              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" />
               <Input
                 id="reg-confirm"
                 type={showConfirm ? "text" : "password"}
@@ -165,13 +175,13 @@ export default function RegisterPage() {
                 placeholder="Re-enter your password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="h-10 pr-10"
+                className="h-11 pl-10 pr-10"
                 required
               />
               <button
                 type="button"
                 onClick={() => setShowConfirm((v) => !v)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-content-muted hover:text-content-primary"
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-content-muted hover:text-content-primary"
                 aria-label={showConfirm ? "Hide confirm password" : "Show confirm password"}
               >
                 {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -179,8 +189,7 @@ export default function RegisterPage() {
             </div>
           </div>
 
-          {/* Password Requirements */}
-          <ul className="space-y-1.5 rounded-lg border border-borderc bg-surface-card px-3.5 py-2.5 text-xs">
+          <ul className="space-y-1.5 rounded-xl border border-borderc bg-surface-card px-3.5 py-2.5 text-xs">
             {rules.map((r) => (
               <li key={r.label} className="flex items-center gap-2">
                 {r.ok ? (
@@ -196,20 +205,20 @@ export default function RegisterPage() {
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-500 dark:text-rose-400"
+              className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-500 dark:text-rose-400"
             >
               {error}
             </div>
           )}
 
-          <Button type="submit" size="lg" loading={submitting} className="w-full">
+          <Button type="submit" pill size="lg" loading={submitting} className="w-full">
             Create account
           </Button>
         </form>
 
         <p className="mt-6 text-center text-xs text-content-muted">
           Already have an account?{" "}
-          <Link href="/login" className="font-medium text-indigo-500 hover:underline dark:text-indigo-400">
+          <Link href="/login" className="font-medium text-[#286FEC] hover:underline">
             Sign in
           </Link>
         </p>

@@ -307,7 +307,7 @@ export default function MLLabPage() {
                             fontSize: "12px",
                           }}
                         />
-                        <Bar dataKey="latency" name="Mean Latency (ms)" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="latency" name="Mean Latency (ms)" fill="#286FEC" radius={[6, 6, 0, 0]} />
                         <Bar dataKey="wer_pct" name="Mean WER (%)" fill="#f59e0b" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>

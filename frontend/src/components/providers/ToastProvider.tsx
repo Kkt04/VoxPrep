@@ -55,7 +55,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           >
             {item.kind === "success" && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />}
             {item.kind === "error" && <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />}
-            {item.kind === "info" && <Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-400" />}
+            {item.kind === "info" && <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#286FEC]" />}
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-content-primary">{item.title}</p>
               {item.message && <p className="mt-0.5 text-xs text-content-secondary">{item.message}</p>}

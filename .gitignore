@@ -4,6 +4,7 @@ __pycache__/
 venv/
 node_modules/
 .next/
+.next-dev/
 .env
 .env.local
 *.db

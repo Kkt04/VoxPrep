@@ -104,7 +104,7 @@ export function WaveformPlayer({
             type="button"
             disabled={!blobUrl || loadingAudio}
             onClick={togglePlay}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-40"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#286FEC] text-white hover:bg-[#1D5FD4] disabled:opacity-40"
             aria-label={playing ? "Pause audio" : "Play audio"}
           >
             {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 translate-x-0.5" />}
@@ -140,7 +140,7 @@ export function WaveformPlayer({
               key={idx}
               className={cn(
                 "flex-1 rounded-full transition-colors",
-                played ? "bg-indigo-500" : "bg-borderc-strong hover:bg-indigo-400/60"
+                played ? "bg-[#286FEC]" : "bg-borderc-strong hover:bg-[#286FEC]/60"
               )}
               style={{ height: `${hPct}%` }}
             />
