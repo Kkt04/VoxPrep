@@ -228,7 +228,7 @@ export default function AssessmentPage() {
               <span>{Math.round(((step + 1) / STEPS.length) * 100)}%</span>
             </div>
             <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-elevated">
-              <div className="h-full rounded-full bg-[#286FEC] transition-all" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+              <div className="h-full rounded-full bg-primary-strong transition-all" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
             </div>
             <ol className="mt-3 hidden grid-cols-5 gap-2 sm:grid">
               {STEPS.map((label, i) => (
@@ -240,13 +240,13 @@ export default function AssessmentPage() {
                     className={cn(
                       "w-full truncate rounded-lg border px-2 py-1.5 text-left text-[11px]",
                       i === step
-                        ? "border-[#286FEC] text-content-primary"
+                        ? "border-primary text-content-primary"
                         : i < step
                         ? "border-borderc text-content-secondary hover:border-borderc-strong"
                         : "border-borderc text-content-muted opacity-60"
                     )}
                   >
-                    {i < step && <CheckCircle2 className="mr-1 inline h-3 w-3 text-emerald-500" />}
+                    {i < step && <CheckCircle2 className="mr-1 inline h-3 w-3 text-success-ink" />}
                     {label}
                   </button>
                 </li>
@@ -339,7 +339,7 @@ export default function AssessmentPage() {
                                 className={cn(
                                   "h-7 w-7 rounded-lg border text-[11px] font-medium transition-colors",
                                   val === n
-                                    ? "border-[#286FEC] bg-[#286FEC] text-white"
+                                    ? "border-primary bg-primary-strong text-white"
                                     : "border-borderc text-content-secondary hover:border-borderc-strong"
                                 )}
                               >
@@ -399,7 +399,7 @@ export default function AssessmentPage() {
                         onClick={() => set("quiz_answers", { ...responses.quiz_answers, [questions[quizIdx].id]: o.id })}
                         className={cn(
                           "flex w-full items-start gap-3 rounded-xl border px-3.5 py-3 text-left text-xs transition-colors",
-                          selected ? "border-[#286FEC] bg-[#286FEC]/10 text-content-primary" : "border-borderc text-content-secondary hover:border-borderc-strong"
+                          selected ? "border-primary bg-primary/10 text-content-primary" : "border-borderc text-content-secondary hover:border-borderc-strong"
                         )}
                       >
                         <span className="mt-px font-mono font-semibold uppercase">{o.id}</span>
@@ -421,7 +421,7 @@ export default function AssessmentPage() {
                         onClick={() => setQuizIdx(i)}
                         className={cn(
                           "h-2 w-2 rounded-full",
-                          i === quizIdx ? "bg-[#286FEC]" : responses.quiz_answers[q.id] ? "bg-emerald-500" : "bg-borderc-strong"
+                          i === quizIdx ? "bg-primary-strong" : responses.quiz_answers[q.id] ? "bg-success" : "bg-borderc-strong"
                         )}
                       />
                     ))}
@@ -529,8 +529,8 @@ function ChipPicker({
                 "rounded-full border px-3 py-1 text-[11px] transition-colors",
                 on
                   ? tone === "success"
-                    ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                    : "border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                    ? "border-success/50 bg-success/10 text-success-ink"
+                    : "border-warning/50 bg-warning/10 text-warning-ink"
                   : "border-borderc text-content-secondary hover:border-borderc-strong"
               )}
             >
@@ -550,7 +550,7 @@ function ReviewRow({ label, value, onEdit }: { label: string; value: string; onE
         <p className="text-[11px] text-content-muted">{label}</p>
         <p className="mt-0.5 text-content-primary">{value}</p>
       </div>
-      <button type="button" onClick={onEdit} className="shrink-0 text-[11px] font-medium text-[#286FEC] hover:underline">
+      <button type="button" onClick={onEdit} className="shrink-0 text-[11px] font-medium text-primary-ink hover:underline">
         Edit
       </button>
     </div>
@@ -593,8 +593,8 @@ function ResultsView({
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-content-muted">Objective diagnostic</p>
-          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-content-primary">
+          <p className="text-[11px] font-semibold text-content-muted">Objective diagnostic</p>
+          <p className="mt-2 text-3xl font-semibold tabular-nums text-content-primary">
             {profile.objective_quiz_score}
             <span className="text-base text-content-muted">%</span>
           </p>
@@ -642,7 +642,7 @@ function ResultsView({
       </div>
 
       {calibration.length > 0 && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-content-secondary">
+        <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-xs text-content-secondary">
           <span className="font-semibold text-content-primary">Calibration check: </span>
           you rated yourself 4+ in {calibration.map(([t]) => t).join(", ")} but missed the diagnostic question for{" "}
           {calibration.length > 1 ? "those topics" : "that topic"}. Worth revisiting before interviews.
@@ -695,9 +695,9 @@ function ListBlock({
               <span
                 className={cn(
                   "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full",
-                  tone === "success" && "bg-emerald-500",
-                  tone === "warning" && "bg-amber-500",
-                  tone === "accent" && "bg-[#286FEC]",
+                  tone === "success" && "bg-success",
+                  tone === "warning" && "bg-warning",
+                  tone === "accent" && "bg-primary-strong",
                   tone === "neutral" && "bg-content-muted"
                 )}
               />

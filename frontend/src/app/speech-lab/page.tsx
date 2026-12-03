@@ -352,7 +352,7 @@ export default function SpeechLabPage() {
                           variant="ghost"
                           size="sm"
                           onClick={() => setDeleteDsTarget(selectedDataset)}
-                          className="text-content-muted hover:text-rose-500"
+                          className="text-content-muted hover:text-danger"
                           title="Delete dataset"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -389,7 +389,7 @@ export default function SpeechLabPage() {
                         type="button"
                         onClick={() => setSelectedSampleId(s.id)}
                         className={`w-full px-4 py-3 text-left transition-colors ${
-                          selectedSampleId === s.id ? "bg-[#286FEC]/10" : "hover:bg-surface-elevated/60"
+                          selectedSampleId === s.id ? "bg-primary/10" : "hover:bg-surface-elevated/60"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -620,7 +620,7 @@ export default function SpeechLabPage() {
                                       onClick={() => handleReviewAnnotation(ann.id, "approved")}
                                       title="Approve"
                                     >
-                                      <Check className="h-3.5 w-3.5 text-emerald-500" />
+                                      <Check className="h-3.5 w-3.5 text-success-ink" />
                                     </Button>
                                     <Button
                                       variant="ghost"
@@ -628,7 +628,7 @@ export default function SpeechLabPage() {
                                       onClick={() => handleReviewAnnotation(ann.id, "rejected")}
                                       title="Reject"
                                     >
-                                      <X className="h-3.5 w-3.5 text-rose-500" />
+                                      <X className="h-3.5 w-3.5 text-danger" />
                                     </Button>
                                   </>
                                 )}

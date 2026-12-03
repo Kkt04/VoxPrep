@@ -146,8 +146,8 @@ function TrendsTab() {
             <YAxis domain={[0, 100]} tick={AXIS} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
-            <Line type="monotone" dataKey="technical_score" name="Technical (content)" stroke="#286FEC" strokeWidth={2} dot={{ r: 3 }} />
-            <Line type="monotone" dataKey="communication_score" name="Communication (delivery)" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} />
+            <Line type="monotone" dataKey="technical_score" name="Technical (content)" stroke="#4F83E8" strokeWidth={2} dot={{ r: 3 }} />
+            <Line type="monotone" dataKey="communication_score" name="Communication (delivery)" stroke="#94A3B8" strokeWidth={2} dot={{ r: 3 }} />
           </LineChart>
         </ChartCard>
 
@@ -157,7 +157,7 @@ function TrendsTab() {
             <XAxis type="number" domain={[0, 100]} tick={AXIS} />
             <YAxis type="category" dataKey="topic" width={110} tick={{ fontSize: 11, fill: "var(--text-secondary)" }} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
-            <Bar dataKey="avg_score" name="Avg score" fill="#286FEC" radius={[0, 6, 6, 0]} />
+            <Bar dataKey="avg_score" name="Avg score" fill="#4F83E8" radius={[0, 6, 6, 0]} />
           </BarChart>
         </ChartCard>
 
@@ -169,8 +169,8 @@ function TrendsTab() {
             <YAxis yAxisId="r" orientation="right" allowDecimals={false} tick={AXIS} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
-            <Line yAxisId="l" type="monotone" dataKey="avg_wpm" name="WPM" stroke="#286FEC" strokeWidth={2} dot={{ r: 3 }} connectNulls />
-            <Line yAxisId="r" type="monotone" dataKey="filler_count" name="Filler words" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} />
+            <Line yAxisId="l" type="monotone" dataKey="avg_wpm" name="WPM" stroke="#4F83E8" strokeWidth={2} dot={{ r: 3 }} connectNulls />
+            <Line yAxisId="r" type="monotone" dataKey="filler_count" name="Filler words" stroke="#D97706" strokeWidth={2} dot={{ r: 3 }} />
           </LineChart>
         </ChartCard>
 
@@ -180,8 +180,8 @@ function TrendsTab() {
             <XAxis dataKey="date" tick={AXIS} />
             <YAxis allowDecimals={false} tick={AXIS} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
-            <Area type="monotone" dataKey="questions" name="Questions" stroke="#286FEC" fill="#286FEC" fillOpacity={0.15} />
-            <Area type="monotone" dataKey="interviews" name="Interviews" stroke="#10b981" fill="#10b981" fillOpacity={0.15} />
+            <Area type="monotone" dataKey="questions" name="Questions" stroke="#4F83E8" fill="#4F83E8" fillOpacity={0.15} />
+            <Area type="monotone" dataKey="interviews" name="Interviews" stroke="#94A3B8" fill="#94A3B8" fillOpacity={0.15} />
           </AreaChart>
         </ChartCard>
       </div>
@@ -210,14 +210,14 @@ function TrendsTab() {
             {skill_gaps.strongest_skills.slice(0, 3).map((s) => (
               <div key={s.topic} className="flex justify-between">
                 <span className="text-content-secondary">{s.topic}</span>
-                <span className="font-mono text-emerald-500">{s.avg_score}</span>
+                <span className="font-mono text-success-ink">{s.avg_score}</span>
               </div>
             ))}
             <div className="border-t border-borderc" />
             {skill_gaps.weakest_skills.slice(0, 3).map((s) => (
               <div key={s.topic} className="flex justify-between">
                 <span className="text-content-secondary">{s.topic}</span>
-                <span className="font-mono text-amber-500">{s.avg_score}</span>
+                <span className="font-mono text-warning-ink">{s.avg_score}</span>
               </div>
             ))}
           </div>
@@ -352,7 +352,7 @@ function CompareTab() {
       {result && (
         <>
           {!result.rubric_compatible && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-content-secondary">
+            <div className="rounded-xl border border-warning/30 bg-warning/5 px-4 py-3 text-xs text-content-secondary">
               <span className="font-semibold text-content-primary">Different rubric versions. </span>
               {result.compatibility_note} Overall deltas are hidden. Compare individual dimensions with care.
             </div>
@@ -538,7 +538,7 @@ function AttemptsTab() {
                       <td className="px-3 py-2.5 text-right font-mono">{r.technical_score ?? "—"}</td>
                       <td className="px-3 py-2.5 text-right font-mono">{r.communication_score ?? "—"}</td>
                       <td className="px-5 py-2.5 text-right">
-                        <Link href={`/interviews/${r.session_id}?turn=${r.turn_id}`} className="text-[#286FEC] hover:underline">
+                        <Link href={`/interviews/${r.session_id}?turn=${r.turn_id}`} className="text-primary-ink hover:underline">
                           Open
                         </Link>
                       </td>
@@ -559,7 +559,7 @@ function AttemptCard({ title, a }: { title: string; a: Attempt }) {
     <div className="rounded-xl border border-borderc bg-surface-inset p-3 text-xs">
       <div className="flex items-center justify-between">
         <p className="font-semibold text-content-primary">{title}</p>
-        <Link href={`/interviews/${a.session_id}?turn=${a.turn_id}`} className="inline-flex items-center gap-1 text-[11px] text-[#286FEC] hover:underline">
+        <Link href={`/interviews/${a.session_id}?turn=${a.turn_id}`} className="inline-flex items-center gap-1 text-[11px] text-primary-ink hover:underline">
           <PlayCircle className="h-3.5 w-3.5" /> {a.has_audio ? "Replay" : "Open"}
         </Link>
       </div>
@@ -592,7 +592,7 @@ function Kpi({ label, value, tone }: { label: string; value: string; tone?: "up"
       <p
         className={cn(
           "mt-1 font-mono text-xl font-semibold tabular-nums",
-          tone === "up" ? "text-emerald-500" : tone === "down" ? "text-rose-500" : "text-content-primary"
+          tone === "up" ? "text-success-ink" : tone === "down" ? "text-danger" : "text-content-primary"
         )}
       >
         {value}
@@ -626,7 +626,7 @@ function DeltaChip({ delta, higherBetter }: { delta: number | null; higherBetter
     <span
       className={cn(
         "inline-flex items-center gap-0.5 font-mono text-xs tabular-nums",
-        good == null ? "text-content-muted" : good ? "text-emerald-500" : "text-rose-500"
+        good == null ? "text-content-muted" : good ? "text-success-ink" : "text-danger"
       )}
     >
       <Icon className="h-3.5 w-3.5" />
@@ -653,7 +653,7 @@ function DeltaCard({
     <Card className="p-4">
       <p className="text-[11px] text-content-muted">{label}</p>
       <div className="mt-1 flex items-baseline justify-between">
-        <p className="font-mono text-lg tabular-nums text-content-primary">
+        <p className="text-lg tabular-nums text-content-primary">
           {a ?? "—"} <span className="text-content-muted">→</span> {b ?? "—"}
         </p>
         <DeltaChip delta={delta} higherBetter={higherBetter} />

@@ -47,15 +47,15 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={item.id}
             role="status"
             className={cn(
-              "flex items-start gap-3 rounded-lg border bg-surface-card p-3.5 shadow-lg transition-all",
-              item.kind === "success" && "border-emerald-500/40",
-              item.kind === "error" && "border-rose-500/40",
+              "flex items-start gap-3 rounded-lg border bg-surface-card p-3.5 shadow-card transition-all",
+              item.kind === "success" && "border-success/40",
+              item.kind === "error" && "border-danger/40",
               item.kind === "info" && "border-borderc"
             )}
           >
-            {item.kind === "success" && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />}
-            {item.kind === "error" && <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />}
-            {item.kind === "info" && <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#286FEC]" />}
+            {item.kind === "success" && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success-ink" />}
+            {item.kind === "error" && <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />}
+            {item.kind === "info" && <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary-ink" />}
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-content-primary">{item.title}</p>
               {item.message && <p className="mt-0.5 text-xs text-content-secondary">{item.message}</p>}

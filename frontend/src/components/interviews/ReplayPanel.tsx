@@ -222,9 +222,9 @@ export function ReplayPanel({
       )}
       {turn.has_audio && (
         <div className="flex flex-wrap gap-3 text-[10px] text-content-muted">
-          <Legend className="bg-amber-500" label="Filler word" />
+          <Legend className="bg-warning" label="Filler word" />
           <Legend className="bg-slate-400" label={`Pause ≥ ${LONG_PAUSE_S}s`} />
-          <Legend className="bg-rose-500" label="Audio issue" />
+          <Legend className="bg-danger" label="Audio issue" />
           <Legend className="bg-violet-500" label="Your note" />
           <span>Interruptions/overlapping speech are not detected (single-speaker recordings).</span>
         </div>
@@ -254,13 +254,13 @@ export function ReplayPanel({
                     type="button"
                     onClick={() => playerRef.current?.seek(s.start)}
                     className={cn(
-                      "mr-1 rounded px-0.5 text-left transition-colors hover:bg-[#286FEC]/10",
-                      activeSentence ? "bg-[#286FEC]/15 text-content-primary" : "text-content-secondary"
+                      "mr-1 rounded px-0.5 text-left transition-colors hover:bg-primary/10",
+                      activeSentence ? "bg-primary/15 text-content-primary" : "text-content-secondary"
                     )}
                   >
                     <span className="mr-1 font-mono text-[10px] text-content-muted">{formatDuration(s.start)}</span>
                     {s.words.map((w, j) => (
-                      <span key={j} className={cn(FILLERS.has(normWord(w.word)) && "rounded bg-amber-500/20 text-amber-700 dark:text-amber-300")}>
+                      <span key={j} className={cn(FILLERS.has(normWord(w.word)) && "rounded bg-warning/20 text-warning-ink")}>
                         {w.word}{" "}
                       </span>
                     ))}
@@ -277,7 +277,7 @@ export function ReplayPanel({
             <p className="text-content-muted">Human-verified reference transcript</p>
             <p className="mt-1 text-content-secondary">{turn.reference_transcript}</p>
             {turn.wer != null && (
-              <p className="mt-1 font-mono text-[11px] text-emerald-500">
+              <p className="mt-1 font-mono text-[11px] text-success-ink">
                 WER {turn.wer} · CER {turn.cer}
               </p>
             )}
@@ -296,7 +296,7 @@ export function ReplayPanel({
               </h3>
               <p className="text-[11px] text-content-muted">What you said: correctness, completeness, reasoning</p>
             </div>
-            <p className="font-mono text-xl font-semibold tabular-nums text-[#286FEC]">
+            <p className="text-xl font-semibold tabular-nums text-primary-ink">
               {turn.technical_score ?? "—"}
               <span className="text-xs text-content-muted">/100</span>
             </p>
@@ -308,7 +308,7 @@ export function ReplayPanel({
                 <div key={k} className="flex items-center gap-2 text-[11px]">
                   <span className="w-40 shrink-0 truncate text-content-secondary">{RUBRIC_LABELS[k] || k}</span>
                   <div className="h-1.5 flex-1 rounded-full bg-surface-elevated">
-                    <div className="h-full rounded-full bg-[#286FEC]" style={{ width: `${Math.max(0, Math.min(10, v)) * 10}%` }} />
+                    <div className="h-full rounded-full bg-primary-strong" style={{ width: `${Math.max(0, Math.min(10, v)) * 10}%` }} />
                   </div>
                   <span className="w-8 text-right font-mono text-content-primary">{v}</span>
                 </div>
@@ -331,7 +331,7 @@ export function ReplayPanel({
               <p className="text-[11px] font-semibold text-content-primary">Evidence from your transcript</p>
               <ul className="mt-1 space-y-1">
                 {turn.transcript_evidence.map((q, i) => (
-                  <li key={i} className="border-l-2 border-[#286FEC]/50 pl-2 text-xs italic text-content-secondary">
+                  <li key={i} className="border-l-2 border-primary/50 pl-2 text-xs italic text-content-secondary">
                     “{q}”
                   </li>
                 ))}
@@ -354,9 +354,9 @@ export function ReplayPanel({
             {turn.answered_at && <span>· evaluated {formatDateTime(turn.answered_at)}</span>}
           </div>
           {turn.human_review_score != null && (
-            <div className="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-2.5 text-xs">
+            <div className="mt-2 rounded-lg border border-success/30 bg-success/5 p-2.5 text-xs">
               <p className="flex items-center gap-1.5 font-semibold text-content-primary">
-                <UserCheck className="h-3.5 w-3.5 text-emerald-500" /> Human-reviewed: {turn.human_review_score}/100
+                <UserCheck className="h-3.5 w-3.5 text-success-ink" /> Human-reviewed: {turn.human_review_score}/100
                 {turn.technical_score != null && (
                   <span className="font-normal text-content-muted">
                     (AI {turn.technical_score}, Δ {Math.round((turn.human_review_score - turn.technical_score) * 10) / 10})
@@ -377,7 +377,7 @@ export function ReplayPanel({
               </h3>
               <p className="text-[11px] text-content-muted">How you said it, measured from the audio signal and transcript</p>
             </div>
-            <p className="font-mono text-xl font-semibold tabular-nums text-emerald-500">
+            <p className="text-xl font-semibold tabular-nums text-success-ink">
               {turn.communication_score ?? "—"}
               <span className="text-xs text-content-muted">/100</span>
             </p>
@@ -465,7 +465,7 @@ export function ReplayPanel({
                     <span className="font-mono text-violet-500">{formatDuration(n.timestamp_s)}</span>
                     <span className="text-content-secondary">{n.note_text}</span>
                   </button>
-                  <button type="button" onClick={() => deleteNote(n.id)} aria-label="Delete note" className="text-content-muted hover:text-rose-500">
+                  <button type="button" onClick={() => deleteNote(n.id)} aria-label="Delete note" className="text-content-muted hover:text-danger">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </li>
@@ -503,7 +503,7 @@ export function ReplayPanel({
                     <td className="py-1.5 text-right font-mono">{a.speaking_rate_wpm ?? "—"}</td>
                     <td className="py-1.5 text-right">
                       {a.turn_id !== turn.id && (
-                        <Link href={`/interviews/${a.session_id}?turn=${a.turn_id}`} className="text-[#286FEC] hover:underline">
+                        <Link href={`/interviews/${a.session_id}?turn=${a.turn_id}`} className="text-primary-ink hover:underline">
                           Replay
                         </Link>
                       )}

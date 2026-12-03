@@ -28,13 +28,13 @@ export default function ContactPage() {
     <div className="flex min-h-screen flex-col bg-surface-canvas text-content-primary">
       <PublicNavbar />
 
-      <main className="bg-sky-wash flex flex-1 items-center justify-center px-4 py-14 sm:px-6">
-        <div className="w-full max-w-5xl overflow-hidden rounded-3xl border border-borderc bg-surface-card shadow-md">
+      <main className="flex flex-1 items-center justify-center px-4 py-14 sm:px-6">
+        <div className="w-full max-w-5xl overflow-hidden rounded-card border border-borderc bg-surface-card shadow-card">
           <div className="grid grid-cols-1 md:grid-cols-2">
             <div className="flex flex-col justify-center border-b border-borderc p-8 md:border-r md:border-b-0 md:p-12">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#286FEC]">Contact us</span>
+              <span className="text-xs font-semibold text-primary-ink">Contact us</span>
               <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-                We&apos;re here <span className="font-editorial italic text-[#286FEC]">to help</span>
+                We&apos;re here <span className="text-primary-ink">to help</span>
               </h1>
               <p className="mt-3 max-w-sm text-sm leading-relaxed text-content-secondary">
                 Questions about deploying VoxPrep AI with PostgreSQL, configuring Groq models, or setting up ASR
@@ -43,13 +43,13 @@ export default function ContactPage() {
 
               <div className="mt-8 space-y-4 text-sm text-content-secondary">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#286FEC] text-white">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary ring-1 ring-inset ring-primary-tint">
                     <Mail className="h-4 w-4" />
                   </span>
                   <span>support@voxprep.ai</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#286FEC] text-white">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary ring-1 ring-inset ring-primary-tint">
                     <Clock className="h-4 w-4" />
                   </span>
                   <span>Monday – Friday, 9 AM – 6 PM</span>
@@ -101,7 +101,7 @@ export default function ContactPage() {
                   />
                 </div>
                 {sent && (
-                  <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-600 dark:text-emerald-400">
+                  <p className="rounded-xl border border-success/30 bg-success/10 px-3.5 py-2 text-xs text-success-ink">
                     Thank you, {firstName}. Your message details are ready—you can also write directly to
                     support@voxprep.ai.
                   </p>

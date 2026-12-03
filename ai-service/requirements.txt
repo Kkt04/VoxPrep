@@ -1,0 +1,17 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pydantic>=2.6
+python-dotenv>=1.0
+httpx>=0.27
+python-multipart>=0.0.9
+numpy>=1.26
+soundfile>=0.12
+librosa>=0.10
+jiwer>=3.0
+pypdf>=4.0
+pytest>=8.0
+
+# Optional engines (service starts without them; /v1/health reports availability)
+# faster-whisper>=1.0      # ASR provider "faster_whisper" (models download into HF_HOME)
+# vosk>=0.3.45             # ASR provider "vosk" (needs a local model dir via config.model_path)
+# webrtcvad-wheels>=2.0.14 # WebRTC VAD; without it the energy VAD is used

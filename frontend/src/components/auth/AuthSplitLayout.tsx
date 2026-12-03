@@ -2,100 +2,75 @@
 
 import React from "react";
 import Link from "next/link";
-import { Activity, ArrowLeft, AudioWaveform, BarChart3, Mic, Moon, Sun } from "lucide-react";
-import { useTheme } from "@/components/providers/ThemeProvider";
+import { ArrowLeft, AudioWaveform, BarChart3, ListChecks } from "lucide-react";
+import { Logo } from "@/components/layout/AppShell";
+
+const POINTS = [
+  {
+    icon: ListChecks,
+    title: "Evidence-based feedback",
+    body: "Every score cites what you actually said, plus the concepts you missed.",
+  },
+  {
+    icon: AudioWaveform,
+    title: "Delivery, measured separately",
+    body: "Pace, pauses, filler words and audio quality, kept apart from answer content.",
+  },
+  {
+    icon: BarChart3,
+    title: "Progress you can trust",
+    body: "Trends and comparisons built only from your real interview results.",
+  },
+];
 
 export function AuthSplitLayout({ children }: { children: React.ReactNode }) {
-  const { theme, toggleTheme } = useTheme();
-
   return (
-    <div className="grid min-h-screen w-full grid-cols-1 overflow-x-hidden bg-surface-canvas text-content-primary lg:grid-cols-2">
-      {/* Left Side: Visual & Product Branding (~50% on desktop, compact on mobile/tablet) */}
-      <div className="relative flex min-h-[240px] flex-col justify-between overflow-hidden bg-[#0d1b3e] p-6 text-white sm:min-h-[300px] sm:p-8 lg:min-h-screen lg:p-12">
-        <img
-          src="/images/auth-interview.jpg"
-          alt="Candidate practicing a technical interview with studio microphone and laptop"
-          className="absolute inset-0 h-full w-full object-cover object-center"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#091229] via-[#0d1b3e]/75 to-[#0d1b3e]/35" />
-        <div className="absolute inset-0 bg-[#286FEC]/15" />
+    <div className="grid min-h-screen w-full grid-cols-1 bg-surface-canvas text-content-primary lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      {/* Product panel */}
+      <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-borderc bg-primary-soft/60 px-10 py-10 lg:flex xl:px-14">
+        <Link href="/" className="w-fit rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+          <Logo />
+        </Link>
 
-        {/* Top Branding */}
-        <div className="relative z-10 flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2.5 text-white">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#286FEC] shadow-md">
-              <Activity className="h-4 w-4" />
-            </div>
-            <div>
-              <span className="block text-sm font-semibold tracking-tight">VoxPrep AI</span>
-              <span className="block text-[10px] font-medium uppercase tracking-wider text-blue-200">
-                Interview Intelligence
-              </span>
-            </div>
-          </Link>
-        </div>
-
-        {/* Bottom Headline & Highlights */}
-        <div className="relative z-10 mt-8 max-w-lg lg:mt-0">
-          <h1 className="text-xl font-semibold leading-snug tracking-tight text-white sm:text-2xl lg:text-3xl">
-            Your Next Opportunity Starts With{" "}
-            <span className="font-editorial italic text-blue-300">Better Preparation.</span>
+        <div className="max-w-md">
+          <p className="text-sm font-medium text-primary-ink">Interview & speech intelligence</p>
+          <h1 className="mt-2 text-[1.75rem] font-semibold leading-tight tracking-tight text-content-primary">
+            Practice the interview. Understand exactly what to improve.
           </h1>
-          <p className="mt-2.5 text-xs leading-relaxed text-slate-200 sm:text-sm">
-            Practice smarter, improve your communication, and build confidence with AI-powered mock interviews and
-            speech intelligence.
-          </p>
-
-          <ul className="mt-5 hidden space-y-2.5 border-t border-white/15 pt-5 text-xs text-slate-200 sm:block">
-            <li className="flex items-center gap-2.5">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#286FEC]/30 text-blue-200">
-                <Mic className="h-3.5 w-3.5" />
-              </span>
-              <span>AI-powered mock interviews grounded in your resume &amp; target role</span>
-            </li>
-            <li className="flex items-center gap-2.5">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#286FEC]/30 text-blue-200">
-                <BarChart3 className="h-3.5 w-3.5" />
-              </span>
-              <span>Personalized performance insights &amp; skill-gap diagnostics</span>
-            </li>
-            <li className="flex items-center gap-2.5">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#286FEC]/30 text-blue-200">
-                <AudioWaveform className="h-3.5 w-3.5" />
-              </span>
-              <span>Speech intelligence, signal quality &amp; speaking pace analytics</span>
-            </li>
+          <ul className="mt-8 space-y-5">
+            {POINTS.map(({ icon: Icon, title, body }) => (
+              <li key={title} className="flex gap-3.5">
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-primary ring-1 ring-inset ring-primary-tint">
+                  <Icon className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-content-primary">{title}</p>
+                  <p className="mt-0.5 text-[0.8125rem] leading-5 text-content-secondary">{body}</p>
+                </div>
+              </li>
+            ))}
           </ul>
         </div>
-      </div>
 
-      {/* Right Side: Clean Authentication Form */}
-      <div className="flex flex-col justify-between px-5 py-6 sm:px-10 sm:py-8 lg:px-14 lg:py-10">
+        <p className="text-xs text-content-muted">VoxPrep AI · mock interviews, speech analytics and ASR evaluation</p>
+      </aside>
+
+      {/* Form */}
+      <main className="flex flex-col px-5 py-6 sm:px-10 sm:py-8 lg:px-16">
         <div className="flex items-center justify-between">
+          <Link href="/" className="lg:hidden" aria-label="VoxPrep home">
+            <Logo />
+          </Link>
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-full border border-borderc bg-surface-card px-3 py-1.5 text-xs font-medium text-content-secondary transition-colors hover:text-[#286FEC]"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-content-secondary transition-colors hover:bg-surface-elevated hover:text-content-primary"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Home
+            Back to home
           </Link>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="inline-flex items-center gap-1.5 rounded-full border border-borderc bg-surface-card px-3 py-1.5 text-xs font-medium text-content-secondary transition-colors hover:bg-surface-elevated hover:text-content-primary"
-            aria-label="Toggle color theme"
-          >
-            {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            <span>{theme === "dark" ? "Light" : "Dark"}</span>
-          </button>
         </div>
-
-        <div className="mx-auto my-auto w-full max-w-[420px] py-8">{children}</div>
-
-        <p className="text-center text-[11px] text-content-muted">
-          VoxPrep AI &middot; Speech Evaluation &amp; Interview Readiness
-        </p>
-      </div>
+        <div className="mx-auto my-auto w-full max-w-[400px] py-10">{children}</div>
+      </main>
     </div>
   );
 }

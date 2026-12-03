@@ -151,7 +151,7 @@ export default function ClaimsPage() {
                       onClick={() => toggleExplained(c)}
                       className={cn(
                         "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px]",
-                        c.verified_explained ? "text-emerald-500" : "text-content-muted hover:text-content-primary"
+                        c.verified_explained ? "text-success-ink" : "text-content-muted hover:text-content-primary"
                       )}
                       aria-pressed={c.verified_explained}
                       title="Mark whether you can confidently explain this claim"

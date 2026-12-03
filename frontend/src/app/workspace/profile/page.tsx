@@ -239,7 +239,7 @@ function ProfileWorkspaceContent() {
           </p>
         </div>
 
-        <div className="flex rounded-full border border-borderc bg-surface-card p-1 shadow-sm">
+        <div className="flex w-fit max-w-full flex-wrap gap-1 rounded-control bg-slate-100/80 p-1">
           {[
             { id: "profile", label: "Profile", icon: UserCircle2 },
             { id: "resumes", label: `Resumes (${resumes.length})`, icon: FileText },
@@ -251,10 +251,10 @@ function ProfileWorkspaceContent() {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id as "profile" | "resumes" | "jd")}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                   tab === item.id
-                    ? "bg-[#286FEC] text-white shadow-sm"
-                    : "text-content-secondary hover:text-content-primary"
+                    ? "bg-white text-content-primary shadow-card ring-1 ring-borderc"
+                    : "text-content-muted hover:text-content-primary"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -426,7 +426,7 @@ function ProfileWorkspaceContent() {
                       Text and technical skills are automatically extracted for interview grounding and JD matching.
                     </p>
                   </div>
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#286FEC] px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-[#1D5FD4]">
+                  <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-control bg-primary-strong px-3.5 text-sm font-medium text-white hover:bg-primary-hover shadow-card hover:bg-primary-hover">
                     <Upload className="h-4 w-4" />
                     {uploadingResume ? "Uploading..." : "Upload Resume"}
                     <input
@@ -469,7 +469,7 @@ function ProfileWorkspaceContent() {
                             variant="ghost"
                             size="sm"
                             onClick={() => setDeleteResumeTarget(r)}
-                            className="text-content-muted hover:text-rose-500"
+                            className="text-content-muted hover:text-danger"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
@@ -502,7 +502,7 @@ function ProfileWorkspaceContent() {
                           .filter(([, items]) => items && items.length > 0)
                           .map(([label, items]) => (
                             <div key={label}>
-                              <p className="text-[11px] font-semibold uppercase tracking-wide text-content-muted">{label}</p>
+                              <p className="text-[11px] font-semibold text-content-muted">{label}</p>
                               <ul className="mt-1 space-y-1 text-xs text-content-secondary">
                                 {items.slice(0, 5).map((it, i) => (
                                   <li key={i} className="line-clamp-2">
@@ -519,7 +519,7 @@ function ProfileWorkspaceContent() {
                           <span className="text-content-secondary">
                             {r.claims.length} verifiable claim(s) extracted from this resume
                           </span>
-                          <Link href="/workspace/claims" className="font-medium text-[#286FEC] hover:underline">
+                          <Link href="/workspace/claims" className="font-medium text-primary-ink hover:underline">
                             Review claims
                           </Link>
                         </div>
@@ -609,7 +609,7 @@ function ProfileWorkspaceContent() {
                             variant="ghost"
                             size="sm"
                             onClick={() => setDeleteJdTarget(j)}
-                            className="text-content-muted hover:text-rose-500"
+                            className="text-content-muted hover:text-danger"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
@@ -620,7 +620,7 @@ function ProfileWorkspaceContent() {
 
                       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="rounded-lg border border-borderc bg-surface-inset p-3">
-                          <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-500">
+                          <p className="text-[11px] font-semibold text-success-ink">
                             Matched Skills ({j.matched_skills.length})
                           </p>
                           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -636,7 +636,7 @@ function ProfileWorkspaceContent() {
                           </div>
                         </div>
                         <div className="rounded-lg border border-borderc bg-surface-inset p-3">
-                          <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-500">
+                          <p className="text-[11px] font-semibold text-warning-ink">
                             Missing Skills ({j.missing_skills.length})
                           </p>
                           <div className="mt-2 flex flex-wrap gap-1.5">

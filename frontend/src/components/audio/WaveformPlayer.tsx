@@ -77,8 +77,8 @@ export const WaveformPlayer = forwardRef<WaveformPlayerHandle, WaveformPlayerPro
           barRadius: 2,
           normalize: true,
           waveColor: cssVar("--border-strong", "#94a3b8"),
-          progressColor: "#286FEC",
-          cursorColor: "#286FEC",
+          progressColor: "#4F83E8",
+          cursorColor: "#4F83E8",
           dragToSeek: true,
         });
         wsRef.current = ws;
@@ -146,7 +146,7 @@ export const WaveformPlayer = forwardRef<WaveformPlayerHandle, WaveformPlayerPro
             type="button"
             disabled={loadingAudio || !!audioError}
             onClick={() => wsRef.current?.playPause()}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#286FEC] text-white hover:bg-[#1D5FD4] disabled:opacity-40"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-strong text-white hover:bg-primary-hover disabled:opacity-40"
             aria-label={playing ? "Pause audio" : "Play audio"}
           >
             {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 translate-x-0.5" />}
@@ -196,8 +196,8 @@ export const WaveformPlayer = forwardRef<WaveformPlayerHandle, WaveformPlayerPro
                   width > 0 ? "opacity-25 hover:opacity-45" : "w-[3px] -translate-x-1/2 rounded-full",
                   m.kind === "note" && "bg-violet-500",
                   m.kind === "pause" && "bg-slate-400",
-                  m.kind === "filler" && "bg-amber-500",
-                  m.kind === "issue" && "bg-rose-500"
+                  m.kind === "filler" && "bg-warning",
+                  m.kind === "issue" && "bg-danger"
                 )}
                 style={{ left: `calc(0.5rem + (100% - 1rem) * ${left / 100})`, width: width > 0 ? `calc((100% - 1rem) * ${width / 100})` : undefined }}
               />
@@ -214,7 +214,7 @@ export const WaveformPlayer = forwardRef<WaveformPlayerHandle, WaveformPlayerPro
                 <div
                   key={i}
                   title={`${seg.kind}: ${seg.start_s}s – ${seg.end_s}s`}
-                  className={seg.kind === "speech" ? "bg-emerald-500/75" : "bg-slate-600/35"}
+                  className={seg.kind === "speech" ? "bg-success/75" : "bg-slate-600/35"}
                   style={{ width: `${widthPct}%` }}
                 />
               );
@@ -223,7 +223,7 @@ export const WaveformPlayer = forwardRef<WaveformPlayerHandle, WaveformPlayerPro
           <div className="mt-1 flex items-center justify-between text-[10px] text-content-muted">
             <span className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Speech VAD
+                <span className="h-1.5 w-1.5 rounded-full bg-success" /> Speech VAD
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="h-1.5 w-1.5 rounded-full bg-slate-500" /> Silence / Pause

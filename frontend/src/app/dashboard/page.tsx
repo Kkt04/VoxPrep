@@ -69,42 +69,23 @@ function StatCard({
   delta?: number | null;
   tone?: "default" | "navy" | "ice";
 }) {
+  void tone;
   return (
-    <div
-      className={
-        tone === "navy"
-          ? "rounded-2xl bg-[#0d1b3e] p-5 text-white shadow-sm"
-          : tone === "ice"
-          ? "rounded-2xl border border-borderc bg-surface-ice p-5 shadow-sm"
-          : "rounded-2xl border border-borderc bg-surface-card p-5 shadow-sm"
-      }
-    >
-      <div className="flex items-center justify-between">
-        <span className={`text-xs font-medium ${tone === "navy" ? "text-blue-200" : "text-content-muted"}`}>
-          {label}
-        </span>
-        <span className={tone === "navy" ? "text-blue-300" : "text-[#286FEC]"}>{icon}</span>
+    <div className="rounded-card border border-borderc bg-surface-card p-4 shadow-card sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[0.8125rem] font-medium text-content-muted">{label}</span>
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-soft text-primary">{icon}</span>
       </div>
-      <div className="mt-2.5 flex items-baseline gap-2">
-        <span
-          className={`text-2xl font-semibold tracking-tight tabular-nums ${
-            tone === "navy" ? "text-white" : "text-content-primary"
-          }`}
-        >
-          {value}
-        </span>
+      <div className="mt-3 flex items-baseline gap-2">
+        <span className="text-2xl font-semibold tracking-tight tabular-nums text-content-primary">{value}</span>
         {delta !== undefined && delta !== null && (
-          <span
-            className={`inline-flex items-center gap-0.5 text-xs font-medium tabular-nums ${
-              delta >= 0 ? "text-emerald-500" : "text-rose-500"
-            }`}
-          >
+          <span className={`inline-flex items-center gap-0.5 text-xs font-medium tabular-nums ${delta >= 0 ? "text-success-ink" : "text-danger"}`}>
             {delta >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
             {delta >= 0 ? `+${delta}` : delta}
           </span>
         )}
       </div>
-      {sub && <p className={`mt-1 text-[11px] ${tone === "navy" ? "text-slate-300" : "text-content-muted"}`}>{sub}</p>}
+      {sub && <p className="mt-1 text-xs leading-5 text-content-muted">{sub}</p>}
     </div>
   );
 }
@@ -183,78 +164,67 @@ export default function DashboardPage() {
         <div className="space-y-6">
           {/* A. Welcome & Preparation Readiness Bento Header */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <Card className="bg-sky-wash p-6 lg:col-span-8">
-              <div className="flex h-full flex-col justify-between gap-5">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-xl font-semibold tracking-tight text-content-primary sm:text-2xl">
-                      {getGreeting()},{" "}
-                      <span className="font-editorial italic text-[#286FEC]">{data.candidate.name}</span>
-                    </h1>
-                    {data.candidate.target_role && <Badge tone="accent">{data.candidate.target_role}</Badge>}
-                  </div>
-                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-content-secondary">
-                    {data.overview.completed_interviews > 0
-                      ? `You have completed ${data.overview.completed_interviews} mock interview(s) and answered ${data.overview.questions_answered} question(s) across ${data.overview.total_practice_hours} practice hour(s).`
-                      : "Your workspace is ready. Complete your preparation checklist, analyze a target job description, and start your first mock interview."}
-                  </p>
+            <div className="flex flex-col gap-6 py-1 lg:col-span-8">
+              <div>
+                <p className="text-sm font-medium text-content-muted">{getGreeting()}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                  <h1 className="text-2xl font-semibold tracking-tight text-content-primary">{data.candidate.name}</h1>
+                  {data.candidate.target_role && <Badge tone="accent">{data.candidate.target_role}</Badge>}
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <Button pill onClick={() => setStartModal({ open: true, role: data.candidate.target_role })}>
-                    <Mic className="h-4 w-4" />
-                    Start Mock Interview
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-content-secondary">
+                  {data.overview.completed_interviews > 0
+                    ? `You have completed ${data.overview.completed_interviews} mock interview(s) and answered ${data.overview.questions_answered} question(s) across ${data.overview.total_practice_hours} practice hour(s).`
+                    : "Your workspace is ready. Finish the setup checklist, analyze a target job description, and start your first mock interview."}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button onClick={() => setStartModal({ open: true, role: data.candidate.target_role })}>
+                  <Mic className="h-4 w-4" />
+                  Start mock interview
+                </Button>
+                <Link href="/workspace/profile?tab=resumes">
+                  <Button variant="secondary">
+                    <FileText className="h-4 w-4" />
+                    {data.candidate.has_resume ? "Update resume" : "Upload resume"}
                   </Button>
-                  <Link href="/workspace/profile?tab=resumes">
-                    <Button pill variant="secondary">
-                      <FileText className="h-4 w-4" />
-                      {data.candidate.has_resume ? "Update Resume" : "Upload Resume"}
-                    </Button>
-                  </Link>
-                  <Link href="/workspace/profile?tab=jd">
-                    <Button pill variant="secondary">
-                      <Briefcase className="h-4 w-4" />
-                      Analyze JD
-                    </Button>
-                  </Link>
-                  <Link href="/workspace/plan">
-                    <Button pill variant="secondary">
-                      <CalendarCheck className="h-4 w-4" />
-                      Preparation Plan
-                    </Button>
-                  </Link>
-                </div>
+                </Link>
+                <Link href="/workspace/profile?tab=jd">
+                  <Button variant="secondary">
+                    <Briefcase className="h-4 w-4" />
+                    Analyze JD
+                  </Button>
+                </Link>
+                <Link href="/workspace/plan">
+                  <Button variant="ghost">
+                    <CalendarCheck className="h-4 w-4" />
+                    Preparation plan
+                  </Button>
+                </Link>
               </div>
-            </Card>
+            </div>
 
-            {/* Readiness Progress Card */}
-            <div className="flex flex-col justify-between rounded-2xl bg-[#0d1b3e] p-6 text-white shadow-sm lg:col-span-4">
+            <Card className="p-5 lg:col-span-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-blue-200">
-                  Preparation Progress
-                </span>
-                <span className="font-mono text-lg font-semibold tabular-nums text-white">{readinessPct}%</span>
+                <span className="text-sm font-semibold text-content-primary">Setup checklist</span>
+                <span className="text-sm font-semibold tabular-nums text-primary-ink">{readinessPct}%</span>
               </div>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/15">
-                <div className="h-full rounded-full bg-[#286FEC] transition-all" style={{ width: `${readinessPct}%` }} />
+              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-primary-soft" role="progressbar" aria-valuenow={readinessPct} aria-valuemin={0} aria-valuemax={100} aria-label="Setup progress">
+                <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${readinessPct}%` }} />
               </div>
-              <ul className="mt-4 space-y-2">
+              <ul className="mt-3 divide-y divide-borderc">
                 {readinessSteps.map((step) => (
                   <li key={step.label}>
-                    <Link
-                      href={step.href}
-                      className="flex items-center justify-between rounded-lg px-2 py-1 text-xs transition-colors hover:bg-white/10"
-                    >
+                    <Link href={step.href} className="-mx-2 flex items-center justify-between rounded-md px-2 py-2 text-[0.8125rem] transition-colors hover:bg-surface-elevated">
                       <span className="inline-flex items-center gap-2">
-                        <CheckCircle2 className={`h-3.5 w-3.5 ${step.done ? "text-emerald-400" : "text-slate-400"}`} />
-                        <span className={step.done ? "text-white" : "text-slate-300"}>{step.label}</span>
+                        <CheckCircle2 className={`h-4 w-4 ${step.done ? "text-success" : "text-content-faint"}`} />
+                        <span className={step.done ? "text-content-secondary" : "font-medium text-content-primary"}>{step.label}</span>
                       </span>
-                      <span className="text-[11px] text-blue-300">{step.done ? "Ready" : "Set up"}</span>
+                      <span className={`text-xs ${step.done ? "text-content-muted" : "font-medium text-primary-ink"}`}>{step.done ? "Done" : "Set up"}</span>
                     </Link>
                   </li>
                 ))}
               </ul>
-            </div>
+            </Card>
           </div>
 
           {/* Readiness & preparation plan */}
@@ -262,7 +232,7 @@ export default function DashboardPage() {
             <Card className="p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-content-muted">Readiness profile</p>
+                  <p className="text-sm font-semibold text-content-primary">Readiness profile</p>
                   {data.readiness.completed ? (
                     <p className="mt-1 text-sm text-content-primary">
                       Diagnostic score{" "}
@@ -292,13 +262,13 @@ export default function DashboardPage() {
             <Card className="p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-content-muted">Preparation plan</p>
+                  <p className="text-sm font-semibold text-content-primary">Preparation plan</p>
                   {data.preparation_plan ? (
                     <>
                       <p className="mt-1 truncate text-sm text-content-primary">{data.preparation_plan.title}</p>
                       <div className="mt-2 flex items-center gap-2">
                         <div className="h-1.5 w-40 rounded-full bg-surface-elevated">
-                          <div className="h-full rounded-full bg-[#286FEC]" style={{ width: `${data.preparation_plan.progress_pct}%` }} />
+                          <div className="h-full rounded-full bg-primary-strong" style={{ width: `${data.preparation_plan.progress_pct}%` }} />
                         </div>
                         <span className="font-mono text-[11px] text-content-muted">
                           {data.preparation_plan.completed_tasks}/{data.preparation_plan.total_tasks}
@@ -329,7 +299,7 @@ export default function DashboardPage() {
           {/* B. Separated Dimensions: Interview Answer Quality vs Speech Delivery */}
           <section aria-label="Interview Quality and Speech Delivery Metrics" className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-content-muted">
+              <p className="text-sm font-semibold text-content-primary">
                 Interview Answer Quality &amp; Volume
               </p>
               <span className="text-[11px] text-content-muted">
@@ -365,7 +335,7 @@ export default function DashboardPage() {
               />
             </div>
 
-            <p className="pt-2 text-xs font-semibold uppercase tracking-wider text-content-muted">
+            <p className="pt-2 text-sm font-semibold text-content-primary">
               Speech Delivery Overview
             </p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -450,8 +420,8 @@ export default function DashboardPage() {
                             fontSize: "12px",
                           }}
                         />
-                        <Line type="monotone" dataKey="technical_score" name="Technical Quality" stroke="#286FEC" strokeWidth={2.3} dot={{ r: 3 }} />
-                        <Line type="monotone" dataKey="communication_score" name="Communication Delivery" stroke="#10b981" strokeWidth={2.1} dot={{ r: 3 }} />
+                        <Line type="monotone" dataKey="technical_score" name="Technical Quality" stroke="#4F83E8" strokeWidth={2.3} dot={{ r: 3 }} />
+                        <Line type="monotone" dataKey="communication_score" name="Communication Delivery" stroke="#94A3B8" strokeWidth={2.1} dot={{ r: 3 }} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
@@ -486,7 +456,7 @@ export default function DashboardPage() {
                             fontSize: "12px",
                           }}
                         />
-                        <Bar dataKey="avg_score" name="Avg Score" fill="#286FEC" radius={[0, 6, 6, 0]} />
+                        <Bar dataKey="avg_score" name="Avg Score" fill="#4F83E8" radius={[0, 6, 6, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -521,8 +491,8 @@ export default function DashboardPage() {
                             fontSize: "12px",
                           }}
                         />
-                        <Area type="monotone" dataKey="questions" name="Questions Answered" stroke="#286FEC" fill="#286FEC" fillOpacity={0.18} />
-                        <Area type="monotone" dataKey="interviews" name="Sessions" stroke="#10b981" fill="#10b981" fillOpacity={0.14} />
+                        <Area type="monotone" dataKey="questions" name="Questions Answered" stroke="#4F83E8" fill="#4F83E8" fillOpacity={0.18} />
+                        <Area type="monotone" dataKey="interviews" name="Sessions" stroke="#94A3B8" fill="#94A3B8" fillOpacity={0.14} />
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>
@@ -558,8 +528,8 @@ export default function DashboardPage() {
                             fontSize: "12px",
                           }}
                         />
-                        <Line yAxisId="left" type="monotone" dataKey="avg_wpm" name="Speaking Pace (WPM)" stroke="#286FEC" strokeWidth={2.2} connectNulls />
-                        <Line yAxisId="right" type="monotone" dataKey="filler_count" name="Filler Words" stroke="#f59e0b" strokeWidth={2} />
+                        <Line yAxisId="left" type="monotone" dataKey="avg_wpm" name="Speaking Pace (WPM)" stroke="#4F83E8" strokeWidth={2.2} connectNulls />
+                        <Line yAxisId="right" type="monotone" dataKey="filler_count" name="Filler Words" stroke="#D97706" strokeWidth={2} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
@@ -691,8 +661,8 @@ export default function DashboardPage() {
               />
               <div className="space-y-5 p-6">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="rounded-2xl border border-borderc bg-surface-inset p-4">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-emerald-500">Strongest Skills</p>
+                  <div className="rounded-card border border-borderc bg-surface-inset p-4">
+                    <p className="text-xs font-semibold text-success-ink">Strongest Skills</p>
                     {data.skill_gaps.strongest_skills.length === 0 ? (
                       <p className="mt-2 text-xs text-content-muted">No topics scored &ge;75 yet.</p>
                     ) : (
@@ -700,15 +670,15 @@ export default function DashboardPage() {
                         {data.skill_gaps.strongest_skills.map((sk) => (
                           <li key={sk.topic} className="flex items-center justify-between text-xs">
                             <span className="font-medium text-content-primary">{sk.topic}</span>
-                            <span className="font-mono tabular-nums text-emerald-500">{sk.avg_score}/100</span>
+                            <span className="font-mono tabular-nums text-success-ink">{sk.avg_score}/100</span>
                           </li>
                         ))}
                       </ul>
                     )}
                   </div>
 
-                  <div className="rounded-2xl border border-borderc bg-surface-inset p-4">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-amber-500">
+                  <div className="rounded-card border border-borderc bg-surface-inset p-4">
+                    <p className="text-xs font-semibold text-warning-ink">
                       Needs Improvement
                     </p>
                     {data.skill_gaps.weakest_skills.length === 0 ? (
@@ -718,7 +688,7 @@ export default function DashboardPage() {
                         {data.skill_gaps.weakest_skills.map((sk) => (
                           <li key={sk.topic} className="flex items-center justify-between text-xs">
                             <span className="font-medium text-content-primary">{sk.topic}</span>
-                            <span className="font-mono tabular-nums text-amber-500">{sk.avg_score}/100</span>
+                            <span className="font-mono tabular-nums text-warning-ink">{sk.avg_score}/100</span>
                           </li>
                         ))}
                       </ul>
@@ -760,9 +730,9 @@ export default function DashboardPage() {
                 </div>
 
                 {data.skill_gaps.suggested_next_session && (
-                  <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#286FEC]/30 bg-surface-ice p-4 sm:flex-row sm:items-center">
+                  <div className="flex flex-col justify-between gap-3 rounded-card border border-primary/30 bg-primary-soft p-4 sm:flex-row sm:items-center">
                     <div>
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-[#286FEC]">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-primary-ink">
                         <Sparkles className="h-3.5 w-3.5" />
                         Suggested Next Practice Session
                       </div>

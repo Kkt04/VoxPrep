@@ -100,7 +100,7 @@ export default function LoginPage() {
     <AuthSplitLayout>
       <div>
         <h2 className="text-2xl font-semibold tracking-tight text-content-primary">
-          Welcome <span className="font-editorial italic text-[#286FEC]">back</span>
+          Welcome <span className="text-primary-ink">back</span>
         </h2>
         <p className="mt-1.5 text-sm text-content-secondary">
           Sign in to access your interviews, speech diagnostics, and evaluation workspace.
@@ -159,7 +159,7 @@ export default function LoginPage() {
                 type="checkbox"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-borderc accent-[#286FEC]"
+                className="h-3.5 w-3.5 rounded border-borderc accent-primary"
               />
               <span>Remember me for 7 days</span>
             </label>
@@ -168,7 +168,7 @@ export default function LoginPage() {
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-500 dark:text-rose-400"
+              className="rounded-xl border border-danger/35 bg-danger/10 px-3.5 py-2.5 text-xs text-danger"
             >
               {error}
             </div>
@@ -181,20 +181,20 @@ export default function LoginPage() {
 
         <p className="mt-6 text-center text-xs text-content-muted">
           Don&apos;t have an account?{" "}
-          <Link href="/register" className="font-medium text-[#286FEC] hover:underline">
+          <Link href="/register" className="font-medium text-primary-ink hover:underline">
             Create a new account
           </Link>
         </p>
 
         {IS_DEV && demoAccounts.length > 0 && (
-          <div className="mt-7 overflow-hidden rounded-2xl border border-borderc bg-surface-card shadow-sm">
+          <div className="mt-7 overflow-hidden rounded-card border border-borderc bg-surface-card shadow-card">
             <button
               type="button"
               onClick={() => setDemoOpen((o) => !o)}
               className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-surface-elevated/60"
             >
               <div className="flex items-center gap-2">
-                <KeyRound className="h-3.5 w-3.5 text-[#286FEC]" />
+                <KeyRound className="h-3.5 w-3.5 text-primary-ink" />
                 <span className="text-xs font-semibold text-content-primary">Local Demo Accounts</span>
                 <Badge tone="warning">Dev only</Badge>
               </div>
@@ -208,7 +208,7 @@ export default function LoginPage() {
             {demoOpen && (
               <div className="space-y-2.5 border-t border-borderc px-4 py-3.5">
                 <p className="flex items-center gap-1.5 text-[11px] text-content-muted">
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-success-ink" />
                   Select a seeded local account to pre-fill credentials, then click Sign in.
                 </p>
                 <div className="space-y-2">

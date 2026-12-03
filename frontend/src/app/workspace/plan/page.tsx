@@ -150,7 +150,7 @@ export default function PreparationPlanPage() {
           />
           <p className="text-center text-xs text-content-muted">
             Haven&apos;t taken the{" "}
-            <Link href="/workspace/assessment" className="text-[#286FEC] hover:underline">
+            <Link href="/workspace/assessment" className="text-primary-ink hover:underline">
               readiness assessment
             </Link>{" "}
             yet? It makes the plan noticeably more targeted.
@@ -193,7 +193,7 @@ export default function PreparationPlanPage() {
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
               <Stat label="Progress" value={`${plan.progress_pct}%`} hint={`${plan.completed_tasks}/${plan.total_tasks} tasks`}>
                 <div className="mt-2 h-1.5 rounded-full bg-surface-elevated">
-                  <div className="h-full rounded-full bg-[#286FEC]" style={{ width: `${plan.progress_pct}%` }} />
+                  <div className="h-full rounded-full bg-primary-strong" style={{ width: `${plan.progress_pct}%` }} />
                 </div>
               </Stat>
               <Stat label="Completed (last 7 days)" value={String(summary.doneThisWeek)} hint="weekly summary" />
@@ -204,7 +204,7 @@ export default function PreparationPlanPage() {
           )}
 
           {answeredNow != null && answeredNow > Number(plan.generated_from.evaluated_turns ?? 0) && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#286FEC]/30 bg-[#286FEC]/5 px-4 py-3 text-xs text-content-secondary">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-xs text-content-secondary">
               <span>
                 <span className="font-semibold text-content-primary">
                   {answeredNow - Number(plan.generated_from.evaluated_turns ?? 0)} new evaluated answer(s)
@@ -220,11 +220,11 @@ export default function PreparationPlanPage() {
           {summary?.next && (
             <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div className="flex items-start gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#286FEC]/10 text-[#286FEC]">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
                   <CalendarClock className="h-4 w-4" />
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-content-muted">Recommended next</p>
+                  <p className="text-[11px] font-semibold text-content-muted">Recommended next</p>
                   <p className="text-sm font-semibold text-content-primary">
                     Day {summary.next.day_number}: {summary.next.topic}
                   </p>
@@ -289,7 +289,7 @@ function Stat({ label, value, hint, children }: { label: string; value: string; 
   return (
     <Card className="p-4">
       <p className="text-[11px] text-content-muted">{label}</p>
-      <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-content-primary">{value}</p>
+      <p className="mt-1 text-xl font-semibold tabular-nums text-content-primary">{value}</p>
       <p className="text-[10px] text-content-muted">{hint}</p>
       {children}
     </Card>
@@ -335,7 +335,7 @@ function TaskRow({
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {task.status !== "completed" ? (
-            <Button size="sm" onClick={() => onUpdate({ status: "completed" })} disabled={busy}>
+            <Button size="sm" variant="soft" onClick={() => onUpdate({ status: "completed" })} disabled={busy}>
               <Check className="h-3.5 w-3.5" /> Done
             </Button>
           ) : (

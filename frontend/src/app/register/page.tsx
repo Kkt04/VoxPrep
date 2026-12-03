@@ -90,7 +90,7 @@ export default function RegisterPage() {
     <AuthSplitLayout>
       <div>
         <h2 className="text-2xl font-semibold tracking-tight text-content-primary">
-          Create your <span className="font-editorial italic text-[#286FEC]">account</span>
+          Create your <span className="text-primary-ink">account</span>
         </h2>
         <p className="mt-1.5 text-sm text-content-secondary">
           Start running AI-powered mock interviews and tracking your speech metrics.
@@ -193,7 +193,7 @@ export default function RegisterPage() {
             {rules.map((r) => (
               <li key={r.label} className="flex items-center gap-2">
                 {r.ok ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-500" />
+                  <Check className="h-3.5 w-3.5 text-success-ink" />
                 ) : (
                   <Circle className="h-3 w-3 text-content-muted" />
                 )}
@@ -205,7 +205,7 @@ export default function RegisterPage() {
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-500 dark:text-rose-400"
+              className="rounded-xl border border-danger/35 bg-danger/10 px-3.5 py-2.5 text-xs text-danger"
             >
               {error}
             </div>
@@ -218,7 +218,7 @@ export default function RegisterPage() {
 
         <p className="mt-6 text-center text-xs text-content-muted">
           Already have an account?{" "}
-          <Link href="/login" className="font-medium text-[#286FEC] hover:underline">
+          <Link href="/login" className="font-medium text-primary-ink hover:underline">
             Sign in
           </Link>
         </p>

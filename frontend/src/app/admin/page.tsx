@@ -159,7 +159,7 @@ export default function AdminPage() {
     <AppShell>
       {!isAllowed ? (
         <EmptyState
-          icon={<ShieldAlert className="h-5 w-5 text-amber-500" />}
+          icon={<ShieldAlert className="h-5 w-5 text-warning-ink" />}
           title="Reviewer or Admin Role Required"
           description="Platform analytics, QA assignments, and administration tools are restricted."
         />

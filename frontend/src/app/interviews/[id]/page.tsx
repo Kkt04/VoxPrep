@@ -224,7 +224,7 @@ function InterviewDetailContent() {
           </div>
 
           {session.evaluation_mode === "heuristic_fallback" || session.evaluation_mode === "question_bank_fallback" ? (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-xs text-content-secondary">
+            <div className="rounded-lg border border-warning/30 bg-warning/5 px-4 py-2.5 text-xs text-content-secondary">
               Running with deterministic local rubric &amp; question-bank evaluation because `GROQ_API_KEY` / `GROQ_MODEL`
               are not configured in the backend `.env`. Speech signal analysis and database persistence remain fully active.
             </div>
@@ -239,7 +239,7 @@ function InterviewDetailContent() {
                   <p className="text-sm leading-relaxed text-content-secondary">{session.report_summary}</p>
                   <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
                     <div className="rounded-lg border border-borderc bg-surface-inset p-3.5">
-                      <p className="text-xs font-semibold text-emerald-500">Strengths</p>
+                      <p className="text-xs font-semibold text-success-ink">Strengths</p>
                       <ul className="mt-2 space-y-1.5 text-xs text-content-secondary">
                         {(session.strengths || []).map((st, i) => (
                           <li key={i}>• {st}</li>
@@ -247,7 +247,7 @@ function InterviewDetailContent() {
                       </ul>
                     </div>
                     <div className="rounded-lg border border-borderc bg-surface-inset p-3.5">
-                      <p className="text-xs font-semibold text-amber-500">Areas to Improve</p>
+                      <p className="text-xs font-semibold text-warning-ink">Areas to Improve</p>
                       <ul className="mt-2 space-y-1.5 text-xs text-content-secondary">
                         {(session.improvements || []).map((im, i) => (
                           <li key={i}>• {im}</li>
@@ -261,13 +261,13 @@ function InterviewDetailContent() {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-content-muted">Technical Evaluation</span>
-                      <span className="text-xl font-semibold tabular-nums text-[#286FEC]">
+                      <span className="text-xl font-semibold tabular-nums text-primary-ink">
                         {session.technical_score ?? "—"}/100
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-content-muted">Speech &amp; Communication</span>
-                      <span className="font-mono font-semibold tabular-nums text-emerald-500">
+                      <span className="font-mono font-semibold tabular-nums text-success-ink">
                         {session.communication_score ?? "—"}/100
                       </span>
                     </div>
@@ -311,7 +311,7 @@ function InterviewDetailContent() {
                       type="button"
                       onClick={() => setSelectedTurnId(t.id)}
                       className={`w-full px-4 py-3 text-left transition-colors ${
-                        selected ? "bg-[#286FEC]/10" : "hover:bg-surface-elevated/60"
+                        selected ? "bg-primary/10" : "hover:bg-surface-elevated/60"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -323,13 +323,13 @@ function InterviewDetailContent() {
                             </span>
                           )}
                           {t.is_followup && (
-                            <span className="ml-1.5 rounded-full bg-[#286FEC]/15 px-2 py-0.5 text-[10px] text-[#286FEC]">
+                            <span className="ml-1.5 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] text-primary-ink">
                               Follow-up
                             </span>
                           )}
                         </span>
                         {t.answered_at ? (
-                          <span className="inline-flex items-center gap-1 font-mono text-xs text-emerald-500">
+                          <span className="inline-flex items-center gap-1 font-mono text-xs text-success-ink">
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             {t.overall_score}
                           </span>
@@ -375,7 +375,7 @@ function InterviewDetailContent() {
                       <div className="rounded-lg border border-borderc bg-surface-inset p-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-2.5">
-                            <AudioWaveform className="h-4 w-4 text-[#286FEC]" />
+                            <AudioWaveform className="h-4 w-4 text-primary-ink" />
                             <div>
                               <p className="text-xs font-medium text-content-primary">
                                 Microphone Answer Recorder (16kHz WAV)
@@ -393,7 +393,7 @@ function InterviewDetailContent() {
                           <div className="flex items-center gap-2">
                             {!recorder.recording ? (
                               <Button type="button" variant="secondary" size="sm" onClick={recorder.startRecording}>
-                                <Mic className="h-3.5 w-3.5 text-rose-500" />
+                                <Mic className="h-3.5 w-3.5 text-danger" />
                                 Record
                               </Button>
                             ) : (
@@ -414,7 +414,7 @@ function InterviewDetailContent() {
                         {recorder.recording && (
                           <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface-card">
                             <div
-                              className="h-full bg-[#286FEC] transition-all duration-75"
+                              className="h-full bg-primary-strong transition-all duration-75"
                               style={{ width: `${Math.max(5, Math.round(recorder.level * 100))}%` }}
                             />
                           </div>
@@ -424,10 +424,10 @@ function InterviewDetailContent() {
                           <audio controls src={recorder.audioUrl} className="mt-3 h-9 w-full" />
                         )}
 
-                        {recorder.error && <p className="mt-2 text-xs text-rose-400">{recorder.error}</p>}
+                        {recorder.error && <p className="mt-2 text-xs text-danger">{recorder.error}</p>}
 
                         <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-borderc pt-3">
-                          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#286FEC] hover:underline">
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-primary-ink hover:underline">
                             <Upload className="h-3.5 w-3.5" />
                             <span>{uploadedFile ? uploadedFile.name : "Or upload audio file (.wav, .flac, .mp3)"}</span>
                             <input

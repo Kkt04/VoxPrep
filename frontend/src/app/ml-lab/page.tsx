@@ -211,7 +211,7 @@ export default function MLLabPage() {
     <AppShell>
       {!isAllowed ? (
         <EmptyState
-          icon={<ShieldAlert className="h-5 w-5 text-amber-500" />}
+          icon={<ShieldAlert className="h-5 w-5 text-warning-ink" />}
           title="Reviewer or Admin Role Required"
           description="The ML Evaluation Lab is restricted to reviewers and administrators."
         />
@@ -307,8 +307,8 @@ export default function MLLabPage() {
                             fontSize: "12px",
                           }}
                         />
-                        <Bar dataKey="latency" name="Mean Latency (ms)" fill="#286FEC" radius={[6, 6, 0, 0]} />
-                        <Bar dataKey="wer_pct" name="Mean WER (%)" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="latency" name="Mean Latency (ms)" fill="#4F83E8" radius={[6, 6, 0, 0]} />
+                        <Bar dataKey="wer_pct" name="Mean WER (%)" fill="#94A3B8" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>

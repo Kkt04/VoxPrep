@@ -181,7 +181,7 @@ export default function InterviewsPage() {
                     {items.map((s) => (
                       <tr key={s.id} className="hover:bg-surface-elevated/40">
                         <td className="px-5 py-3.5">
-                          <Link href={`/interviews/${s.id}`} className="font-medium text-content-primary hover:text-[#286FEC]">
+                          <Link href={`/interviews/${s.id}`} className="font-medium text-content-primary hover:text-primary-ink">
                             {s.title}
                           </Link>
                           <p className="text-xs text-content-muted">
@@ -228,7 +228,7 @@ export default function InterviewsPage() {
                               size="sm"
                               onClick={() => setDeleteTarget(s)}
                               aria-label="Delete interview"
-                              className="text-content-muted hover:text-rose-500"
+                              className="text-content-muted hover:text-danger"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>

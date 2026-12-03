@@ -215,7 +215,7 @@ export default function InterviewerQAPage() {
                             key={ck}
                             className={cn(
                               "px-2 py-2.5 text-right font-mono",
-                              g.checkPass[ck] == null ? "text-content-muted" : g.checkPass[ck]! >= 100 ? "text-emerald-500" : g.checkPass[ck]! >= 50 ? "text-amber-500" : "text-rose-500"
+                              g.checkPass[ck] == null ? "text-content-muted" : g.checkPass[ck]! >= 100 ? "text-success-ink" : g.checkPass[ck]! >= 50 ? "text-warning-ink" : "text-danger"
                             )}
                           >
                             {g.checkPass[ck] == null ? "—" : `${g.checkPass[ck]}%`}
@@ -241,7 +241,7 @@ export default function InterviewerQAPage() {
                         <button type="button" onClick={() => setDetail(r)} className="flex w-full items-start justify-between gap-3 px-5 py-3 text-left hover:bg-surface-elevated/60">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              {r.passed ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <XCircle className="h-4 w-4 text-rose-500" />}
+                              {r.passed ? <CheckCircle2 className="h-4 w-4 text-success-ink" /> : <XCircle className="h-4 w-4 text-danger" />}
                               <span className="text-xs font-medium text-content-primary">#{r.id} {r.test_name}</span>
                             </div>
                             <p className="mt-0.5 truncate text-[11px] text-content-muted">
@@ -297,7 +297,7 @@ export default function InterviewerQAPage() {
                       )}
                     </div>
                     <details className="mt-1">
-                      <summary className="cursor-pointer text-[11px] text-[#286FEC]">View prompt</summary>
+                      <summary className="cursor-pointer text-[11px] text-primary-ink">View prompt</summary>
                       <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-surface-inset p-2 text-[10px] text-content-secondary">{p.system_prompt}</pre>
                     </details>
                   </li>
@@ -315,7 +315,7 @@ export default function InterviewerQAPage() {
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
               {Object.entries(detail.checks).map(([k, v]) => (
                 <div key={k} className="flex items-center gap-2">
-                  {v ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> : <XCircle className="h-3.5 w-3.5 text-rose-500" />}
+                  {v ? <CheckCircle2 className="h-3.5 w-3.5 text-success-ink" /> : <XCircle className="h-3.5 w-3.5 text-danger" />}
                   <span className="text-content-secondary">{CHECK_LABELS[k] || k}</span>
                 </div>
               ))}
@@ -334,7 +334,7 @@ function Kpi({ label, value, bad }: { label: string; value: string; bad?: boolea
   return (
     <Card className="p-3.5">
       <p className="text-[11px] text-content-muted">{label}</p>
-      <p className={cn("mt-1 font-mono text-lg font-semibold tabular-nums", bad && value !== "—" && value !== "0%" ? "text-amber-500" : "text-content-primary")}>
+      <p className={cn("mt-1 font-mono text-lg font-semibold tabular-nums", bad && value !== "—" && value !== "0%" ? "text-warning-ink" : "text-content-primary")}>
         {value}
       </p>
     </Card>

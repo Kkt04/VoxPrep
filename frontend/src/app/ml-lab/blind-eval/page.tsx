@@ -103,16 +103,16 @@ export default function BlindEvalPage() {
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Card className="p-4">
                 <p className="text-[11px] text-content-muted">Comparable samples</p>
-                <p className="mt-1 font-mono text-xl font-semibold">{data.pairs.length}</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums">{data.pairs.length}</p>
               </Card>
               <Card className="p-4">
                 <p className="text-[11px] text-content-muted">Rated by you</p>
-                <p className="mt-1 font-mono text-xl font-semibold">{data.submitted.length}</p>
+                <p className="mt-1 text-xl font-semibold tabular-nums">{data.submitted.length}</p>
               </Card>
               {Object.entries(data.model_preference.wins_by_model_version).map(([vid, wins]) => (
                 <Card key={vid} className="p-4">
                   <p className="truncate text-[11px] text-content-muted">Preferred: {versionName(vid)}</p>
-                  <p className="mt-1 font-mono text-xl font-semibold">
+                  <p className="mt-1 text-xl font-semibold tabular-nums">
                     {wins}
                     <span className="ml-1 text-xs text-content-muted">/ {data.model_preference.n}</span>
                   </p>
@@ -262,7 +262,7 @@ function PairForm({ eid, pair, onDone }: { eid: number; pair: Pair; onDone: () =
             ["B", pair.option_b_hypothesis, cb, setCb, ib, setIb],
           ] as const
         ).map(([label, text, c, setC, i, setI]) => (
-          <div key={label} className={cn("rounded-xl border p-3", choice === label ? "border-[#286FEC]" : "border-borderc")}>
+          <div key={label} className={cn("rounded-xl border p-3", choice === label ? "border-primary" : "border-borderc")}>
             <p className="text-[11px] font-semibold text-content-muted">Transcript {label}</p>
             <p className="mt-1 min-h-[2.5rem] text-sm text-content-primary">{text || <span className="text-content-muted">(empty)</span>}</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
@@ -282,7 +282,7 @@ function PairForm({ eid, pair, onDone }: { eid: number; pair: Pair; onDone: () =
             onClick={() => setChoice(c)}
             className={cn(
               "rounded-full border px-3 py-1 text-[11px]",
-              choice === c ? "border-[#286FEC] bg-[#286FEC] text-white" : "border-borderc text-content-secondary hover:border-borderc-strong"
+              choice === c ? "border-primary bg-primary-strong text-white" : "border-borderc text-content-secondary hover:border-borderc-strong"
             )}
           >
             {c}

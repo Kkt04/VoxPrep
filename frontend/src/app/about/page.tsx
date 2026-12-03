@@ -33,11 +33,11 @@ export default function AboutPage() {
       <PublicNavbar />
 
       <main className="flex-1">
-        <section className="bg-sky-wash px-4 py-16 sm:px-6 lg:py-20">
+        <section className="px-4 py-16 sm:px-6 lg:py-20">
           <div className="mx-auto max-w-3xl text-center">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#286FEC]">About VoxPrep AI</span>
+            <span className="text-xs font-semibold text-primary-ink">About VoxPrep AI</span>
             <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-5xl">
-              Built for <span className="font-editorial italic text-[#286FEC]">Honest, Measurable</span> Preparation
+              Built for <span className="text-primary-ink">Honest, Measurable</span> Preparation
             </h1>
             <p className="mt-4 text-sm leading-relaxed text-content-secondary sm:text-base">
               VoxPrep AI combines structured technical interview practice with transparent speech signal analysis and ML
@@ -52,7 +52,7 @@ export default function AboutPage() {
               const Icon = p.icon;
               return (
                 <Card key={p.title} className="p-6">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#286FEC]/10 text-[#286FEC]">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary-ink">
                     <Icon className="h-5 w-5" />
                   </div>
                   <h2 className="mt-4 text-base font-semibold text-content-primary">{p.title}</h2>
@@ -62,9 +62,9 @@ export default function AboutPage() {
             })}
           </div>
 
-          <div className="mt-12 rounded-3xl bg-[#0d1b3e] p-8 text-center text-white sm:p-10">
-            <h2 className="text-2xl font-semibold">Ready to evaluate your interview readiness?</h2>
-            <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-slate-300 sm:text-sm">
+          <div className="mt-12 rounded-card border border-primary-tint bg-primary-soft p-8 text-center sm:p-10">
+            <h2 className="text-xl font-semibold tracking-tight text-content-primary sm:text-2xl">Ready to evaluate your interview readiness?</h2>
+            <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-content-secondary">
               Create a candidate workspace to upload your resume, analyze target roles, and record your first mock
               interview.
             </p>

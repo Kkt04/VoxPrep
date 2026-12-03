@@ -276,7 +276,7 @@ export function StartInterviewModal({
                       type="button"
                       onClick={() => setModes((prev) => prev.filter((_, i) => i !== idx))}
                       disabled={modes.length === 1}
-                      className="rounded-lg p-1.5 text-content-muted hover:text-rose-500 disabled:opacity-30"
+                      className="rounded-lg p-1.5 text-content-muted hover:text-danger disabled:opacity-30"
                       aria-label="Remove mode"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -360,7 +360,7 @@ export function StartInterviewModal({
         </div>
 
         {error && (
-          <div role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-500">
+          <div role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">
             {error}
           </div>
         )}
