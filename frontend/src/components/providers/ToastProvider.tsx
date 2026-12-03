@@ -63,7 +63,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => dismiss(item.id)}
-              className="rounded p-0.5 text-content-muted hover:bg-surface-elevated hover:text-content-primary"
+              className="rounded-md border border-borderc-control p-0.5 text-content-secondary hover:bg-surface-elevated hover:text-content-primary"
               aria-label="Dismiss notification"
             >
               <X className="h-3.5 w-3.5" />

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, RotateCcw, Save, Send } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useToast } from "@/components/providers/ToastProvider";
-import { Badge, Button, Card, CardHeader, ErrorState, Input, Select, Skeleton, Textarea } from "@/components/ui/Primitives";
+import { Badge, Button, Card, CardHeader, ErrorState, Input, Select, Skeleton, Textarea, ButtonLink } from "@/components/ui/Primitives";
 import { workspaceApi } from "@/lib/api/modules";
 import type { ReadinessProfile } from "@/lib/api/types";
 import { cn, formatDateTime } from "@/lib/utils";
@@ -550,7 +550,7 @@ function ReviewRow({ label, value, onEdit }: { label: string; value: string; onE
         <p className="text-[11px] text-content-muted">{label}</p>
         <p className="mt-0.5 text-content-primary">{value}</p>
       </div>
-      <button type="button" onClick={onEdit} className="shrink-0 text-[11px] font-medium text-primary-ink hover:underline">
+      <button type="button" onClick={onEdit} className="shrink-0 rounded-md border border-borderc-control px-2 py-0.5 text-[11px] font-medium text-primary-ink hover:bg-primary-soft">
         Edit
       </button>
     </div>
@@ -583,11 +583,9 @@ function ResultsView({
           <Button variant="secondary" onClick={onRetake}>
             <RotateCcw className="h-4 w-4" /> Retake
           </Button>
-          <Link href="/workspace/plan">
-            <Button>
+          <ButtonLink href="/workspace/plan">
               <ClipboardCheck className="h-4 w-4" /> Build preparation plan
-            </Button>
-          </Link>
+            </ButtonLink>
         </div>
       </div>
 

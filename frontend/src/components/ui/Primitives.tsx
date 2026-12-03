@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import Link from "next/link";
 import { AlertTriangle, Loader2, RefreshCw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -70,12 +71,36 @@ export function SectionTitle({ children, aside }: { children: React.ReactNode; a
 }
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "soft";
+type ButtonSize = "sm" | "md" | "lg";
+
+/** Shared button styling so <Button> and <ButtonLink> always look identical. */
+export function buttonClasses({
+  variant = "primary",
+  size = "md",
+  className,
+}: { variant?: ButtonVariant; size?: ButtonSize; className?: string } = {}) {
+  return cn(
+    "inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-control border font-medium transition-colors duration-150",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-canvas",
+    "disabled:cursor-not-allowed disabled:opacity-60 disabled:saturate-50 aria-disabled:pointer-events-none aria-disabled:opacity-60",
+    size === "sm" && "h-8 px-3 text-xs",
+    size === "md" && "h-9 px-3.5 text-sm",
+    size === "lg" && "h-11 px-5 text-sm",
+    variant === "primary" && "border-primary-ink bg-primary-strong text-primary-fg hover:bg-primary-hover active:bg-primary-hover",
+    variant === "soft" && "border-primary/60 bg-primary-soft text-primary-ink hover:border-primary hover:bg-primary-tint",
+    variant === "secondary" &&
+      "border-borderc-control bg-surface-card text-content-primary hover:border-content-muted hover:bg-surface-elevated active:bg-surface-elevated",
+    variant === "ghost" && "border-borderc-control bg-transparent text-content-secondary hover:border-content-muted hover:bg-surface-elevated hover:text-content-primary active:bg-surface-elevated",
+    variant === "danger" && "border-danger-hover bg-danger text-danger-fg hover:bg-danger-hover",
+    className
+  );
+}
 
 export function Button({
   variant = "primary",
   size = "md",
   loading = false,
-  pill = false,
+  pill: _pill,
   className,
   children,
   disabled,
@@ -83,37 +108,49 @@ export function Button({
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
-  size?: "sm" | "md" | "lg";
+  size?: ButtonSize;
   loading?: boolean;
+  /** Deprecated: all buttons share one radius. Kept for API compatibility. */
   pill?: boolean;
 }) {
+  void _pill;
   return (
     <button
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={cn(
-        "inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap font-medium transition-colors duration-150",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-canvas",
-        "disabled:cursor-not-allowed disabled:opacity-60 disabled:saturate-50",
-        "rounded-control", // `pill` kept for API compatibility; all buttons share one radius
-        pill && "",
-        size === "sm" && "h-8 px-3 text-xs",
-        size === "md" && "h-9 px-3.5 text-sm",
-        size === "lg" && "h-11 px-5 text-sm",
-        variant === "primary" && "bg-primary-strong text-primary-fg hover:bg-primary-hover active:bg-primary-hover",
-        variant === "soft" && "border border-primary-tint bg-primary-soft text-primary-ink hover:bg-primary-tint",
-        variant === "secondary" &&
-          "border border-borderc-control bg-surface-card text-content-primary hover:bg-surface-elevated active:bg-surface-elevated",
-        variant === "ghost" && "text-content-secondary hover:bg-surface-elevated hover:text-content-primary active:bg-surface-elevated",
-        variant === "danger" && "bg-danger text-danger-fg hover:bg-danger-hover",
-        className
-      )}
+      className={buttonClasses({ variant, size, className })}
       {...props}
     >
       {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
       {children}
     </button>
+  );
+}
+
+/**
+ * A navigation link styled as a button. Use this instead of nesting <Button> inside <Link>
+ * (a <button> inside an <a> is invalid HTML and creates two tab stops).
+ */
+export function ButtonLink({
+  href,
+  variant = "primary",
+  size = "md",
+  pill: _pill,
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<typeof Link>, "className"> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  pill?: boolean;
+  className?: string;
+}) {
+  void _pill;
+  return (
+    <Link href={href} className={buttonClasses({ variant, size, className })} {...props}>
+      {children}
+    </Link>
   );
 }
 
@@ -180,9 +217,9 @@ export function Tabs({
             aria-selected={on}
             onClick={() => onChange(t.id)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+              "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
-              on ? "bg-surface-card text-content-primary shadow-card ring-1 ring-borderc-strong" : "text-content-secondary hover:bg-surface-card/60 hover:text-content-primary"
+              on ? "border-borderc-control bg-surface-card text-content-primary shadow-card" : "border-borderc-strong text-content-secondary hover:border-borderc-control hover:bg-surface-card/60 hover:text-content-primary"
             )}
           >
             {t.icon}
@@ -290,7 +327,7 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-content-secondary transition-colors hover:bg-surface-elevated hover:text-content-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+            className="rounded-lg p-1.5 border border-borderc-control text-content-secondary transition-colors hover:bg-surface-elevated hover:text-content-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
             aria-label="Close dialog"
           >
             <X className="h-4 w-4" />

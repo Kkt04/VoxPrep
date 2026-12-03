@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { AudioWaveform, Database, FlaskConical, ShieldCheck } from "lucide-react";
 import { PublicFooter, PublicNavbar } from "@/components/layout/PublicChrome";
-import { Button, Card } from "@/components/ui/Primitives";
+import { Button, Card, ButtonLink } from "@/components/ui/Primitives";
 
 export default function AboutPage() {
   const pillars = [
@@ -69,16 +69,12 @@ export default function AboutPage() {
               interview.
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link href="/register">
-                <Button pill size="lg">
+              <ButtonLink href="/register" pill size="lg">
                   Create Account
-                </Button>
-              </Link>
-              <Link href="/contact">
-                <Button pill variant="secondary" size="lg">
+                </ButtonLink>
+              <ButtonLink href="/contact" pill variant="secondary" size="lg">
                   Contact Team
-                </Button>
-              </Link>
+                </ButtonLink>
             </div>
           </div>
         </section>

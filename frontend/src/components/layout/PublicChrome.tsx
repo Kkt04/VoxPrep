@@ -7,13 +7,15 @@ import { Menu, X } from "lucide-react";
 import { useAuth, getDefaultRouteForRole } from "@/components/providers/AuthProvider";
 import { Logo } from "@/components/layout/AppShell";
 import { ThemeToggle } from "@/components/providers/ThemeProvider";
-import { Button } from "@/components/ui/Primitives";
+import { Button, ButtonLink } from "@/components/ui/Primitives";
 import { cn } from "@/lib/utils";
 
 const PUBLIC_LINKS = [
-  { href: "/about", label: "About" },
+  { href: "/#how", label: "How it works" },
+  { href: "/#modes", label: "Modes" },
+  { href: "/#features", label: "Platform" },
   { href: "/pricing", label: "Plans" },
-  { href: "/contact", label: "Contact" },
+  { href: "/about", label: "About" },
 ];
 
 export function PublicNavbar() {
@@ -31,7 +33,7 @@ export function PublicNavbar() {
 
           <nav className="hidden items-center gap-1 md:flex" aria-label="Public navigation">
             {PUBLIC_LINKS.map((link) => {
-              const active = pathname === link.href;
+              const active = !link.href.includes("#") && pathname === link.href;
               return (
                 <Link
                   key={link.href}
@@ -54,23 +56,17 @@ export function PublicNavbar() {
 
             <div className="hidden items-center gap-2 md:flex">
               {user ? (
-                <Link href={getDefaultRouteForRole(user.role)}>
-                  <Button pill size="sm">
+                <ButtonLink href={getDefaultRouteForRole(user.role)} pill size="sm">
                     Open Workspace
-                  </Button>
-                </Link>
+                  </ButtonLink>
               ) : (
                 <>
-                  <Link href="/login">
-                    <Button pill variant="ghost" size="sm">
+                  <ButtonLink href="/login" pill variant="ghost" size="sm">
                       Sign In
-                    </Button>
-                  </Link>
-                  <Link href="/register">
-                    <Button pill size="sm">
+                    </ButtonLink>
+                  <ButtonLink href="/register" pill size="sm">
                       Get Started
-                    </Button>
-                  </Link>
+                    </ButtonLink>
                 </>
               )}
             </div>
@@ -78,7 +74,7 @@ export function PublicNavbar() {
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
-              className="rounded-full p-2 text-content-secondary hover:bg-surface-elevated md:hidden"
+              className="rounded-control border border-borderc-control p-2 text-content-secondary hover:bg-surface-elevated md:hidden"
               aria-label="Toggle navigation menu"
             >
               {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -100,23 +96,17 @@ export function PublicNavbar() {
             ))}
             <div className="flex items-center gap-2 pt-2">
               {user ? (
-                <Link href={getDefaultRouteForRole(user.role)} className="w-full" onClick={() => setMobileOpen(false)}>
-                  <Button pill className="w-full">
+                <ButtonLink href={getDefaultRouteForRole(user.role)}  onClick={() => setMobileOpen(false)} pill className="w-full w-full">
                     Open Workspace
-                  </Button>
-                </Link>
+                  </ButtonLink>
               ) : (
                 <>
-                  <Link href="/login" className="flex-1" onClick={() => setMobileOpen(false)}>
-                    <Button pill variant="secondary" className="w-full">
+                  <ButtonLink href="/login"  onClick={() => setMobileOpen(false)} pill variant="secondary" className="flex-1 w-full">
                       Sign In
-                    </Button>
-                  </Link>
-                  <Link href="/register" className="flex-1" onClick={() => setMobileOpen(false)}>
-                    <Button pill className="w-full">
+                    </ButtonLink>
+                  <ButtonLink href="/register"  onClick={() => setMobileOpen(false)} pill className="flex-1 w-full">
                       Get Started
-                    </Button>
-                  </Link>
+                    </ButtonLink>
                 </>
               )}
             </div>

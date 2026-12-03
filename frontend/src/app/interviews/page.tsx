@@ -16,8 +16,7 @@ import {
   ErrorState,
   Input,
   Select,
-  Skeleton,
-} from "@/components/ui/Primitives";
+  Skeleton, ButtonLink } from "@/components/ui/Primitives";
 import { interviewsApi } from "@/lib/api/modules";
 import type { InterviewSessionSummary } from "@/lib/api/types";
 import { formatDateTime, formatDuration } from "@/lib/utils";
@@ -211,17 +210,13 @@ export default function InterviewsPage() {
                         </td>
                         <td className="px-5 py-3.5 text-right">
                           <div className="inline-flex items-center gap-1.5">
-                            <Link href={`/interviews/${s.id}`}>
-                              <Button variant="secondary" size="sm">
+                            <ButtonLink href={`/interviews/${s.id}`} variant="secondary" size="sm">
                                 {s.status === "completed" ? "Report" : "Resume"}
-                              </Button>
-                            </Link>
+                              </ButtonLink>
                             {s.has_recording && (
-                              <Link href={`/interviews/${s.id}#replay`}>
-                                <Button variant="ghost" size="sm" aria-label="Replay recording">
+                              <ButtonLink href={`/interviews/${s.id}#replay`} variant="ghost" size="sm" aria-label="Replay recording">
                                   <Play className="h-3.5 w-3.5" />
-                                </Button>
-                              </Link>
+                                </ButtonLink>
                             )}
                             <Button
                               variant="ghost"

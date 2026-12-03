@@ -6,7 +6,7 @@ import { CheckCircle2, Circle, FileSearch, Mic, Pencil, Upload } from "lucide-re
 import { AppShell } from "@/components/layout/AppShell";
 import { StartInterviewModal } from "@/components/interviews/StartInterviewModal";
 import { useToast } from "@/components/providers/ToastProvider";
-import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Input, Modal, Select, Skeleton, Textarea } from "@/components/ui/Primitives";
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Input, Modal, Select, Skeleton, Textarea, ButtonLink } from "@/components/ui/Primitives";
 import { workspaceApi } from "@/lib/api/modules";
 import type { InterviewModeSpec, ResumeClaim, ResumeDocument } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
@@ -85,11 +85,9 @@ export default function ClaimsPage() {
             title="No claims extracted yet"
             description="Upload a resume. Projects, quantified achievements and responsibilities are extracted as claims you can practice defending."
             action={
-              <Link href="/workspace/profile?tab=resumes">
-                <Button>
+              <ButtonLink href="/workspace/profile?tab=resumes">
                   <Upload className="h-4 w-4" /> Upload resume
-                </Button>
-              </Link>
+                </ButtonLink>
             }
           />
         ) : (
@@ -150,7 +148,7 @@ export default function ClaimsPage() {
                       type="button"
                       onClick={() => toggleExplained(c)}
                       className={cn(
-                        "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px]",
+                        "inline-flex items-center gap-1 rounded-lg border border-borderc-control px-2 py-1 text-[11px] hover:bg-surface-elevated",
                         c.verified_explained ? "text-success-ink" : "text-content-muted hover:text-content-primary"
                       )}
                       aria-pressed={c.verified_explained}

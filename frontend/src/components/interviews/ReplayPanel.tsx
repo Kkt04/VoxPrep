@@ -465,7 +465,7 @@ export function ReplayPanel({
                     <span className="font-mono text-note">{formatDuration(n.timestamp_s)}</span>
                     <span className="text-content-secondary">{n.note_text}</span>
                   </button>
-                  <button type="button" onClick={() => deleteNote(n.id)} aria-label="Delete note" className="text-content-muted hover:text-danger">
+                  <button type="button" onClick={() => deleteNote(n.id)} aria-label="Delete note" className="rounded-md border border-borderc-control p-1 text-content-secondary hover:bg-danger-soft hover:text-danger-ink">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </li>

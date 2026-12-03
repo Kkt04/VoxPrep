@@ -176,7 +176,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setCollapsed(true)}
-              className="hidden rounded-md p-1.5 text-content-secondary transition-colors hover:bg-surface-elevated hover:text-content-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 lg:inline-flex"
+              className="hidden rounded-md p-1.5 border border-borderc-control text-content-secondary transition-colors hover:bg-surface-elevated hover:text-content-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 lg:inline-flex"
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
             >
@@ -237,14 +237,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setCollapsed(false)}
-                  className="rounded-md p-1.5 text-content-muted hover:bg-surface-elevated hover:text-content-primary"
+                  className="rounded-md p-1.5 border border-borderc-control text-content-muted hover:bg-surface-elevated hover:text-content-primary"
                   aria-label="Expand sidebar"
                   title="Expand sidebar"
                 >
                   <PanelLeftOpen className="h-4 w-4" />
                 </button>
               )}
-              <button type="button" onClick={logout} title="Sign out" aria-label="Sign out" className="rounded-md p-1.5 text-content-muted hover:bg-danger-soft hover:text-danger">
+              <button type="button" onClick={logout} title="Sign out" aria-label="Sign out" className="rounded-md p-1.5 border border-borderc-control text-content-muted hover:bg-danger-soft hover:text-danger">
                 <LogOut className="h-4 w-4" />
               </button>
             </div>
@@ -262,7 +262,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={logout}
                 title="Sign out"
                 aria-label="Sign out"
-                className="rounded-md p-1.5 text-content-muted transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="rounded-md p-1.5 border border-borderc-control text-content-muted transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -286,7 +286,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="absolute right-3 top-3.5 rounded-md p-1.5 text-content-muted hover:bg-surface-elevated hover:text-content-primary"
+              className="absolute right-3 top-3.5 rounded-md p-1.5 border border-borderc-control text-content-muted hover:bg-surface-elevated hover:text-content-primary"
               aria-label="Close navigation"
             >
               <X className="h-4 w-4" />

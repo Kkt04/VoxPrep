@@ -159,7 +159,7 @@ export const WaveformPlayer = forwardRef<WaveformPlayerHandle, WaveformPlayerPro
             type="button"
             disabled={loadingAudio || !!audioError}
             onClick={() => wsRef.current?.playPause()}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-strong text-primary-fg hover:bg-primary-hover disabled:opacity-60"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-primary-ink bg-primary-strong text-primary-fg hover:bg-primary-hover disabled:opacity-60"
             aria-label={playing ? "Pause audio" : "Play audio"}
           >
             {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 translate-x-0.5" />}

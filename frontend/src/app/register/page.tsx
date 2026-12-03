@@ -154,7 +154,7 @@ export default function RegisterPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-content-muted hover:text-content-primary"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md border border-borderc-control p-1 text-content-secondary hover:bg-surface-elevated hover:text-content-primary"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -181,7 +181,7 @@ export default function RegisterPage() {
               <button
                 type="button"
                 onClick={() => setShowConfirm((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-content-muted hover:text-content-primary"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md border border-borderc-control p-1 text-content-secondary hover:bg-surface-elevated hover:text-content-primary"
                 aria-label={showConfirm ? "Hide confirm password" : "Show confirm password"}
               >
                 {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { Check, FlaskConical, Rocket, Sparkles } from "lucide-react";
 import { PublicFooter, PublicNavbar } from "@/components/layout/PublicChrome";
-import { Button } from "@/components/ui/Primitives";
+import { Button, ButtonLink } from "@/components/ui/Primitives";
 
 export default function PricingPage() {
   return (
@@ -38,11 +38,9 @@ export default function PricingPage() {
                 <p className="mt-2 text-xs leading-relaxed text-content-muted">
                   Everything individual engineers need for resume parsing and mock interview practice.
                 </p>
-                <Link href="/register" className="mt-6 block">
-                  <Button pill variant="secondary" className="w-full">
+                <ButtonLink href="/register" pill variant="secondary" className="mt-6 block w-full">
                     Get Started
-                  </Button>
-                </Link>
+                  </ButtonLink>
               </div>
               <div className="border-t border-borderc px-8 py-6">
                 <p className="mb-3 text-[11px] font-semibold text-content-muted">
@@ -85,11 +83,9 @@ export default function PricingPage() {
                 <p className="mt-2 text-[0.8125rem] leading-5 text-content-secondary">
                   Full adaptive follow-ups, Groq report synthesis, and unlimited local or Docker evaluation runs.
                 </p>
-                <Link href="/register" className="mt-6 block">
-                  <Button className="w-full" size="lg">
+                <ButtonLink href="/register" size="lg" className="mt-6 block w-full">
                     Launch workspace
-                  </Button>
-                </Link>
+                  </ButtonLink>
               </div>
               <div className="px-8 py-6">
                 <p className="mb-3 text-[11px] font-semibold text-content-muted">
@@ -125,11 +121,9 @@ export default function PricingPage() {
                 <p className="mt-2 text-xs leading-relaxed text-content-muted">
                   Built-in Reviewer and Admin workspaces for dataset QA, annotation review, and ASR regression gates.
                 </p>
-                <Link href="/contact" className="mt-6 block">
-                  <Button pill variant="secondary" className="w-full">
+                <ButtonLink href="/contact" pill variant="secondary" className="mt-6 block w-full">
                     Contact Team
-                  </Button>
-                </Link>
+                  </ButtonLink>
               </div>
               <div className="border-t border-borderc px-8 py-6">
                 <p className="mb-3 text-[11px] font-semibold text-content-muted">

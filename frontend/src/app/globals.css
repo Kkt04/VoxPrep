@@ -86,3 +86,54 @@ select option {
 .theme-switching *::after {
   transition: none !important;
 }
+
+@keyframes fadein {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* ---------- Notebook / line-art landing utilities ---------- */
+.paper-dots {
+  background-image: radial-gradient(rgb(var(--c-border-strong) / 0.9) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+.paper-lines {
+  background-image: linear-gradient(to bottom, transparent 31px, rgb(var(--c-primary) / 0.16) 32px);
+  background-size: 100% 32px;
+}
+/* Pen-stroke draw-in: add .is-drawn when visible */
+.pen-stroke {
+  stroke-dasharray: var(--len, 1200);
+  stroke-dashoffset: var(--len, 1200);
+  transition: stroke-dashoffset 1.4s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.is-drawn .pen-stroke,
+.pen-stroke.is-drawn {
+  stroke-dashoffset: 0;
+}
+/* Handwritten text revealed left-to-right like ink */
+@keyframes ink-reveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.ink-in {
+  animation: ink-reveal 0.9s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+/* 3D flip cards */
+.flip { perspective: 1200px; }
+.flip-inner { transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1); }
+.flip-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-back { transform: rotateY(180deg); }
+.flip.is-flipped .flip-inner { transform: rotateY(180deg); }
+@media (hover: hover) {
+  .flip:hover .flip-inner { transform: rotateY(180deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flip-inner { transition: none; }
+}

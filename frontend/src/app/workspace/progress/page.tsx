@@ -19,7 +19,7 @@ import {
 } from "recharts";
 import { AppShell } from "@/components/layout/AppShell";
 import { useToast } from "@/components/providers/ToastProvider";
-import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Input, Select, Skeleton, Tabs } from "@/components/ui/Primitives";
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Input, Select, Skeleton, Tabs, ButtonLink } from "@/components/ui/Primitives";
 import { interviewsApi, workspaceApi } from "@/lib/api/modules";
 import type { InterviewSessionSummary } from "@/lib/api/types";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
@@ -116,9 +116,7 @@ function TrendsTab() {
         title="No evaluated answers yet"
         description="Complete a mock interview to start tracking scores, topics and speech delivery over time."
         action={
-          <Link href="/interviews">
-            <Button>Go to Mock Interviews</Button>
-          </Link>
+          <ButtonLink href="/interviews">Go to Mock Interviews</ButtonLink>
         }
       />
     );

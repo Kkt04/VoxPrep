@@ -48,8 +48,7 @@ import {
   ErrorState,
   Input,
   Select,
-  Skeleton,
-} from "@/components/ui/Primitives";
+  Skeleton, ButtonLink } from "@/components/ui/Primitives";
 import { workspaceApi } from "@/lib/api/modules";
 import type { DashboardData } from "@/lib/api/types";
 import { formatDate, formatDateTime, formatDuration, getGreeting } from "@/lib/utils";
@@ -182,24 +181,18 @@ export default function DashboardPage() {
                   <Mic className="h-4 w-4" />
                   Start mock interview
                 </Button>
-                <Link href="/workspace/profile?tab=resumes">
-                  <Button variant="secondary">
+                <ButtonLink href="/workspace/profile?tab=resumes" variant="secondary">
                     <FileText className="h-4 w-4" />
                     {data.candidate.has_resume ? "Update resume" : "Upload resume"}
-                  </Button>
-                </Link>
-                <Link href="/workspace/profile?tab=jd">
-                  <Button variant="secondary">
+                  </ButtonLink>
+                <ButtonLink href="/workspace/profile?tab=jd" variant="secondary">
                     <Briefcase className="h-4 w-4" />
                     Analyze JD
-                  </Button>
-                </Link>
-                <Link href="/workspace/plan">
-                  <Button variant="ghost">
+                  </ButtonLink>
+                <ButtonLink href="/workspace/plan" variant="ghost">
                     <CalendarCheck className="h-4 w-4" />
                     Preparation plan
-                  </Button>
-                </Link>
+                  </ButtonLink>
               </div>
             </div>
 
@@ -243,11 +236,9 @@ export default function DashboardPage() {
                     <p className="mt-1 text-sm text-content-secondary">Take the 5-minute assessment to personalize difficulty and your plan.</p>
                   )}
                 </div>
-                <Link href="/workspace/assessment">
-                  <Button size="sm" variant="secondary">
+                <ButtonLink href="/workspace/assessment" size="sm" variant="secondary">
                     {data.readiness.completed ? "View profile" : "Start assessment"}
-                  </Button>
-                </Link>
+                  </ButtonLink>
               </div>
               {data.readiness.knowledge_gaps.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-1.5">
@@ -279,11 +270,9 @@ export default function DashboardPage() {
                     <p className="mt-1 text-sm text-content-secondary">No active plan yet.</p>
                   )}
                 </div>
-                <Link href="/workspace/plan">
-                  <Button size="sm" variant="secondary">
+                <ButtonLink href="/workspace/plan" size="sm" variant="secondary">
                     {data.preparation_plan ? "Open plan" : "Create plan"}
-                  </Button>
-                </Link>
+                  </ButtonLink>
               </div>
               {data.preparation_plan?.next_task && (
                 <p className="mt-3 rounded-lg border border-borderc bg-surface-inset px-3 py-2 text-xs text-content-secondary">
@@ -563,12 +552,10 @@ export default function DashboardPage() {
                     <option value="completed">Completed</option>
                     <option value="in_progress">In progress</option>
                   </Select>
-                  <Link href="/interviews">
-                    <Button pill variant="ghost" size="sm">
+                  <ButtonLink href="/interviews" pill variant="ghost" size="sm">
                       All sessions
                       <ArrowRight className="h-3.5 w-3.5" />
-                    </Button>
-                  </Link>
+                    </ButtonLink>
                 </div>
               }
             />
@@ -629,18 +616,14 @@ export default function DashboardPage() {
                         </td>
                         <td className="px-6 py-3.5 text-right">
                           <div className="inline-flex items-center gap-2">
-                            <Link href={`/interviews/${s.id}`}>
-                              <Button pill variant="secondary" size="sm">
+                            <ButtonLink href={`/interviews/${s.id}`} pill variant="secondary" size="sm">
                                 {s.status === "completed" ? "View Report" : "Continue"}
-                              </Button>
-                            </Link>
+                              </ButtonLink>
                             {s.has_recording && (
-                              <Link href={`/interviews/${s.id}#replay`}>
-                                <Button pill variant="ghost" size="sm">
+                              <ButtonLink href={`/interviews/${s.id}#replay`} pill variant="ghost" size="sm">
                                   <Play className="h-3.5 w-3.5" />
                                   Replay
-                                </Button>
-                              </Link>
+                                </ButtonLink>
                             )}
                           </div>
                         </td>
