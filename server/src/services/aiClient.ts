@@ -1,0 +1,312 @@
+/**
+ * Typed client for the stateless Python AI/speech service (ai-service/, FastAPI).
+ * Contract: docs/AI_SERVICE_CONTRACT.md. Auth: `X-Service-Token: $AI_SERVICE_TOKEN`.
+ *
+ * The TypeScript backend owns all persistence; it sends the AI service only the data a computation needs
+ * (audio bytes, transcripts, prompt text, question-bank rows) and stores the structured result itself.
+ * Tests replace the implementation with `setAiClient(fake)`.
+ */
+import { config } from "../config.js";
+import { HttpError } from "../lib/http.js";
+
+export type Json = Record<string, unknown>;
+
+export interface AudioInspect {
+  duration_s: number;
+  sample_rate: number;
+  channels: number;
+}
+export interface AudioAnalysis {
+  metrics: Record<string, number | string | null>;
+  segments: Array<{ kind: "speech" | "silence"; start_s: number; end_s: number }>;
+  issues: Array<{ type: string; severity: string; start_s: number; end_s: number; description: string }>;
+  note: string;
+}
+export interface SpeechAnalysis {
+  word_count: number;
+  speaking_rate_wpm: number | null;
+  speech_duration_s: number | null;
+  silence_duration_s: number | null;
+  speech_to_silence_ratio: number | null;
+  filler_count: number;
+  filler_rate_per_min: number;
+  filler_breakdown: Record<string, number>;
+  repeated_phrases: Record<string, number>;
+  pause_count: number;
+  avg_pause_s: number | null;
+  longest_pause_s: number | null;
+  audio_quality_status: string;
+  audio_analysis: AudioAnalysis | null;
+  waveform_peaks: number[];
+  word_timestamps: Array<{ word: string; start_s: number; end_s: number; alignment: string }>;
+}
+export interface AsrResult {
+  text: string;
+  latency_ms: number;
+  language: string | null;
+  provider: string;
+}
+export interface WerResult {
+  wer: number;
+  cer: number;
+  transcript_diff: { missing_words: string[]; extra_or_repeated_words: string[] };
+}
+export interface ResumeParse {
+  text: string;
+  skills: string[];
+  summary: string;
+  projects: string[];
+  experience: string[];
+  education: string[];
+  achievements: string[];
+  claims: Array<{ claim_type: string; title: string; claim_text: string; technologies: string[]; quantified_impact: string }>;
+}
+export interface JdAnalysis {
+  analysis_mode: string;
+  extracted_skills: string[];
+  key_requirements: string[];
+  matched_skills: string[];
+  missing_skills: string[];
+  match_score: number | null;
+  analysis_summary: string;
+}
+export interface PromptRef {
+  version: string;
+  system_prompt: string | null;
+}
+export interface BankItem {
+  topic: string;
+  difficulty: string;
+  category: string;
+  question_text: string;
+  expected_points: string[];
+  tags: string[];
+}
+export interface ClaimRef {
+  claim_type: string;
+  title: string;
+  claim_text: string;
+  technologies: string[];
+}
+export interface GeneratedQuestion {
+  question: string;
+  topic: string;
+  difficulty: string;
+  grounded_in: string;
+  interview_mode: string;
+  expected_concepts: string[];
+}
+export interface SessionQuestionsReq {
+  target_role: string;
+  difficulty: string;
+  n: number;
+  resume_text: string;
+  jd_text: string;
+  focus_topics: string[];
+  modes: Array<{ mode: string; count: number; duration_minutes: number }>;
+  persona: string;
+  language: string;
+  claims: ClaimRef[];
+  question_bank: BankItem[];
+  prompt: PromptRef;
+}
+export interface SessionQuestionsRes {
+  questions: GeneratedQuestion[];
+  mode: string; // groq | question_bank_fallback
+  prompt_version: string;
+}
+export interface EvaluateReq {
+  question: string;
+  topic: string;
+  answer_text: string;
+  speech_metrics: Json;
+  interview_mode: string;
+  expected_concepts: string[];
+  resume_summary: string;
+  jd_summary: string;
+  allow_followup: boolean;
+  prompt: PromptRef;
+}
+export interface Evaluation {
+  technical_score: number;
+  communication_score: number;
+  overall_score: number;
+  rubric_scores: Record<string, number>;
+  correct_concepts: string[];
+  missing_concepts: string[];
+  incorrect_statements: string[];
+  explanation_gap: string;
+  transcript_evidence: string[];
+  suggested_answer: string;
+  feedback: string;
+  followup_question: string | null;
+  evaluation_mode: string;
+  prompt_version: string;
+  model_identifier: string;
+}
+export interface ReportReq {
+  title: string;
+  target_role: string;
+  turns: Json[];
+  prompt: PromptRef;
+}
+export interface Report {
+  report_summary: string;
+  strengths: string[];
+  improvements: string[];
+  recommended_topics: string[];
+  skill_scores: Record<string, number>;
+  evaluation_mode: string;
+  prompt_version: string;
+}
+export interface QaChecksReq {
+  target_role: string;
+  resume_text: string;
+  jd_text: string;
+  sample_answer: string;
+  modes: Array<{ mode: string; count: number; duration_minutes: number }>;
+  questions: GeneratedQuestion[];
+  evaluation: Partial<Evaluation>;
+  evaluation_repeat: Partial<Evaluation>;
+  valid_schema: boolean;
+}
+export interface QaChecksRes {
+  checks: Record<string, boolean>;
+  diagnostics: Json;
+}
+export interface AiHealth {
+  status: string;
+  groq_configured: boolean;
+  groq_model: string;
+  asr_providers: Record<string, boolean>;
+}
+
+export interface AiClient {
+  health(): Promise<AiHealth>;
+  inspectAudio(file: Buffer, filename: string): Promise<AudioInspect>;
+  analyzeAudio(file: Buffer, filename: string): Promise<AudioAnalysis>;
+  waveform(file: Buffer, filename: string, numPeaks?: number): Promise<number[]>;
+  analyzeSpeech(file: Buffer | null, filename: string | null, transcript: string): Promise<SpeechAnalysis>;
+  transcribe(file: Buffer, filename: string, provider: string, cfg: Json, language?: string | null): Promise<AsrResult>;
+  werCer(reference: string, hypothesis: string): Promise<WerResult>;
+  kappa(a: unknown[], b: unknown[]): Promise<number | null>;
+  compareRuns(base: Json[], cand: Json[], werThreshold: number): Promise<Json>;
+  parseResume(file: Buffer, filename: string): Promise<ResumeParse>;
+  extractSkills(text: string): Promise<string[]>;
+  analyzeJd(jdText: string, resumeSkills: string[], resumeSummary: string): Promise<JdAnalysis>;
+  /** Direct Groq question generation (legacy /api/interview/questions). Throws HttpError(503) if Groq unconfigured. */
+  simpleQuestions(resumeSummary: string, jdSummary: string, n: number, difficulty: string): Promise<Json>;
+  sessionQuestions(req: SessionQuestionsReq): Promise<SessionQuestionsRes>;
+  evaluate(req: EvaluateReq): Promise<Evaluation>;
+  report(req: ReportReq): Promise<Report>;
+  qaChecks(req: QaChecksReq): Promise<QaChecksRes>;
+}
+
+class HttpAiClient implements AiClient {
+  private async call<T>(path: string, init: { json?: unknown; form?: FormData; timeoutMs?: number; query?: string } = {}): Promise<T> {
+    const c = config();
+    const headers: Record<string, string> = { "X-Service-Token": c.aiServiceToken };
+    let body: BodyInit | undefined;
+    if (init.form) body = init.form;
+    else if (init.json !== undefined) {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(init.json);
+    }
+    let res: Response;
+    try {
+      res = await fetch(`${c.aiServiceUrl}${path}${init.query ?? ""}`, {
+        method: body ? "POST" : "GET",
+        headers,
+        body,
+        signal: AbortSignal.timeout(init.timeoutMs ?? 120_000),
+      });
+    } catch (e) {
+      throw new HttpError(503, `AI service unreachable at ${c.aiServiceUrl} (${(e as Error).name})`);
+    }
+    const data = (await res.json().catch(() => ({}))) as { detail?: unknown };
+    if (!res.ok) {
+      // 4xx from the AI service are input problems (e.g. undecodable audio) and pass through; 5xx become 502.
+      const status = res.status >= 500 ? (res.status === 503 ? 503 : 502) : res.status;
+      throw new HttpError(status, data?.detail ?? `AI service error ${res.status}`);
+    }
+    return data as T;
+  }
+
+  private fileForm(file: Buffer, filename: string, fields: Record<string, string> = {}): FormData {
+    const f = new FormData();
+    f.append("file", new Blob([new Uint8Array(file)]), filename);
+    for (const [k, v] of Object.entries(fields)) f.append(k, v);
+    return f;
+  }
+
+  health() {
+    return this.call<AiHealth>("/v1/health", { timeoutMs: 5000 });
+  }
+  inspectAudio(file: Buffer, filename: string) {
+    return this.call<AudioInspect>("/v1/audio/inspect", { form: this.fileForm(file, filename) });
+  }
+  analyzeAudio(file: Buffer, filename: string) {
+    return this.call<AudioAnalysis>("/v1/audio/analyze", { form: this.fileForm(file, filename) });
+  }
+  async waveform(file: Buffer, filename: string, numPeaks = 120) {
+    const r = await this.call<{ peaks: number[] }>("/v1/audio/waveform", {
+      form: this.fileForm(file, filename),
+      query: `?num_peaks=${numPeaks}`,
+    });
+    return r.peaks;
+  }
+  analyzeSpeech(file: Buffer | null, filename: string | null, transcript: string) {
+    const form = file ? this.fileForm(file, filename ?? "audio.wav", { transcript }) : new FormData();
+    if (!file) form.append("transcript", transcript);
+    return this.call<SpeechAnalysis>("/v1/speech/analyze", { form });
+  }
+  transcribe(file: Buffer, filename: string, provider: string, cfg: Json, language?: string | null) {
+    const fields: Record<string, string> = { provider, config: JSON.stringify(cfg ?? {}) };
+    if (language) fields.language = language;
+    return this.call<AsrResult>("/v1/asr/transcribe", { form: this.fileForm(file, filename, fields), timeoutMs: 600_000 });
+  }
+  werCer(reference: string, hypothesis: string) {
+    return this.call<WerResult>("/v1/metrics/wer", { json: { reference, hypothesis } });
+  }
+  async kappa(a: unknown[], b: unknown[]) {
+    return (await this.call<{ kappa: number | null }>("/v1/metrics/kappa", { json: { a, b } })).kappa;
+  }
+  compareRuns(base: Json[], cand: Json[], werThreshold: number) {
+    return this.call<Json>("/v1/metrics/compare-runs", { json: { base, cand, wer_threshold: werThreshold } });
+  }
+  parseResume(file: Buffer, filename: string) {
+    return this.call<ResumeParse>("/v1/text/resume", { form: this.fileForm(file, filename) });
+  }
+  async extractSkills(text: string) {
+    return (await this.call<{ skills: string[] }>("/v1/text/skills", { json: { text } })).skills;
+  }
+  analyzeJd(jdText: string, resumeSkills: string[], resumeSummary: string) {
+    return this.call<JdAnalysis>("/v1/llm/jd-analyze", {
+      json: { jd_text: jdText, resume_skills: resumeSkills, resume_summary: resumeSummary },
+    });
+  }
+  simpleQuestions(resumeSummary: string, jdSummary: string, n: number, difficulty: string) {
+    return this.call<Json>("/v1/llm/questions/simple", {
+      json: { resume_summary: resumeSummary, jd_summary: jdSummary, n, difficulty },
+    });
+  }
+  sessionQuestions(req: SessionQuestionsReq) {
+    return this.call<SessionQuestionsRes>("/v1/llm/questions/session", { json: req });
+  }
+  evaluate(req: EvaluateReq) {
+    return this.call<Evaluation>("/v1/llm/evaluate", { json: req });
+  }
+  report(req: ReportReq) {
+    return this.call<Report>("/v1/llm/report", { json: req });
+  }
+  qaChecks(req: QaChecksReq) {
+    return this.call<QaChecksRes>("/v1/qa/checks", { json: req });
+  }
+}
+
+let current: AiClient = new HttpAiClient();
+export const ai = () => current;
+/** Tests only: swap in a fake implementation. */
+export function setAiClient(c: AiClient | null) {
+  current = c ?? new HttpAiClient();
+}

@@ -1,23 +1,49 @@
 services:
   db:
-    image: postgres:16
-    environment: {POSTGRES_USER: voxprep, POSTGRES_PASSWORD: voxprep, POSTGRES_DB: voxprep}
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-voxprep}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-voxprep}
     volumes: [pgdata:/var/lib/postgresql/data]
-    healthcheck: {test: ["CMD-SHELL", "pg_isready -U voxprep"], interval: 5s, retries: 10}
-  backend:
-    build: ./backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-voxprep}"]
+      interval: 5s
+      retries: 10
+
+  ai:
+    build: ./ai-service
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+psycopg2://voxprep:voxprep@db:5432/voxprep
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
-    depends_on: {db: {condition: service_healthy}}
-    ports: ["8000:8000"]
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?set AI_SERVICE_TOKEN in .env}
+    # Internal only: reachable by the server container, not published to the host.
+    expose: ["8000"]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health')\""]
+      interval: 10s
+      retries: 10
+
+  server:
+    build: ./server
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-voxprep}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-voxprep}
+      PYTHON_AI_SERVICE_URL: http://ai:8000
+      STORAGE_DIR: /app/storage
+      PORT: "4000"
+    depends_on:
+      db: { condition: service_healthy }
+      ai: { condition: service_started }
+    ports: ["4000:4000"]
     volumes: ["./storage:/app/storage"]
+
   frontend:
     build:
       context: ./frontend
       args:
-        NEXT_PUBLIC_API_URL: http://localhost:8000
-    depends_on: [backend]
+        NEXT_PUBLIC_API_URL: http://localhost:4000
+    depends_on: [server]
     ports: ["3000:3000"]
-volumes: {pgdata: {}}
+
+volumes:
+  pgdata: {}

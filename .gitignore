@@ -14,3 +14,5 @@ storage/*
 backend/storage/*
 !backend/storage/.gitkeep
 *.tsbuildinfo
+.pgdata/
+server/dist/
