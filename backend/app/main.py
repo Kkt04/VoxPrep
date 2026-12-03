@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import router
 from app.api.routers.admin import router as admin_router
 from app.api.routers.interviews import router as interviews_router
+from app.api.routers.ml_lab import router as ml_lab_router
 from app.api.routers.workspace import router as workspace_router
 from app.core.config import get_settings
 from app.core.db import Base, SessionLocal, engine
@@ -40,6 +41,7 @@ def create_app() -> FastAPI:
     app.include_router(router)
     app.include_router(workspace_router)
     app.include_router(interviews_router)
+    app.include_router(ml_lab_router)
     app.include_router(admin_router)
 
     @app.get("/health")

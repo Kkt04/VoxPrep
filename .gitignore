@@ -11,3 +11,6 @@ node_modules/
 storage/*
 !storage/.gitkeep
 .pytest_cache/
+backend/storage/*
+!backend/storage/.gitkeep
+*.tsbuildinfo

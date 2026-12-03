@@ -1,9 +1,9 @@
-"""Idempotent seeding of starter question bank items, settings, and dev-only demo accounts."""
+"""Idempotent seeding of starter questions across all modes, prompt versions, settings, and dev demo accounts."""
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.core.config import get_settings, is_demo_auth_enabled
 from app.core.security import hash_password
-from app.models.entities import AppSetting, QuestionBankItem, User
+from app.models.entities import AppSetting, PromptVersion, QuestionBankItem, User
 
 DEMO_ACCOUNTS = [
     ("candidate@voxprep.local", "Alex Rivera", "candidate"),
@@ -32,82 +32,116 @@ STARTER_QUESTIONS = [
         "topic": "PostgreSQL",
         "difficulty": "intermediate",
         "category": "technical",
-        "question_text": "Explain how you would index and paginate an audit-log or experiment-results table with millions of rows without degrading write throughput.",
-        "expected_points": ["composite indexes", "keyset pagination", "offset drawbacks", "write amplification"],
+        "question_text": "What is a database index in PostgreSQL, and what trade-offs does adding indexes introduce for write-heavy workloads?",
+        "expected_points": ["B-tree lookup speedup", "storage overhead", "write amplification on insert/update", "index selectivity"],
         "tags": ["PostgreSQL", "SQL", "Performance"],
+    },
+    {
+        "topic": "DSA",
+        "difficulty": "intermediate",
+        "category": "dsa",
+        "question_text": "Given a stream of timestamped speech events, how would you efficiently merge overlapping speech intervals and compute time/space complexity?",
+        "expected_points": ["sort by start time", "O(n log n) time", "O(n) output space", "edge cases empty/single interval"],
+        "tags": ["DSA", "Algorithms", "Python"],
+    },
+    {
+        "topic": "DSA",
+        "difficulty": "easy",
+        "category": "dsa",
+        "question_text": "How do you find the top-k most frequent filler words in a transcript stream, and when is a min-heap preferable to sorting?",
+        "expected_points": ["hash map frequency count", "O(n log k) min-heap", "memory bounds", "tie breaking"],
+        "tags": ["DSA", "Algorithms", "NLP"],
     },
     {
         "topic": "ASR",
         "difficulty": "intermediate",
         "category": "technical",
         "question_text": "When comparing two speech-to-text models on an evaluation dataset, why is mean WER alone insufficient for deciding a rollout?",
-        "expected_points": ["variance/confidence intervals", "latency regressions", "failure rate", "slice analysis (noise/accents)"],
+        "expected_points": ["confidence intervals", "latency regressions", "failure rate", "noise/accent slices"],
         "tags": ["ASR", "Whisper", "Vosk", "Testing"],
     },
     {
         "topic": "Audio Analysis",
         "difficulty": "intermediate",
         "category": "technical",
-        "question_text": "How do clipping, low SNR, and packet dropouts affect automatic speech recognition accuracy, and how would you detect them pre-transcription?",
+        "question_text": "How do clipping, low SNR, and packet dropouts affect automatic speech recognition accuracy, and how do you detect them pre-transcription?",
         "expected_points": ["full-scale clipping threshold", "SNR percentile heuristic", "digital zero runs", "VAD filtering"],
         "tags": ["Audio Analysis", "Signal Processing", "ASR"],
     },
     {
-        "topic": "LLM",
+        "topic": "Project Architecture",
         "difficulty": "intermediate",
-        "category": "technical",
-        "question_text": "How do you enforce structured, grounded outputs from an LLM in production and handle malformed JSON or rate-limit errors?",
-        "expected_points": ["Pydantic schema validation", "exponential backoff on 429/5xx", "grounding constraints", "fallback behavior"],
-        "tags": ["LLM", "RAG", "Python"],
+        "category": "project_deep_dive",
+        "question_text": "Walk through the hardest architectural decision in your most recent engineering project. What alternatives did you reject and why?",
+        "expected_points": ["problem constraints", "evaluated alternatives", "trade-offs", "measurable result"],
+        "tags": ["Project Architecture", "System Design", "Leadership"],
     },
     {
-        "topic": "React",
+        "topic": "Resume Verification",
         "difficulty": "intermediate",
-        "category": "technical",
-        "question_text": "Describe how you structure client-side state, optimistic updates, and error boundaries in a Next.js App Router dashboard.",
-        "expected_points": ["Server vs Client Components", "centralized API client", "loading skeletons", "error recovery"],
-        "tags": ["React", "Next.js", "TypeScript"],
+        "category": "resume_based",
+        "question_text": "Pick a performance or reliability improvement you led. How did you establish the baseline, isolate the bottleneck, and verify the gain?",
+        "expected_points": ["baseline metric", "profiling/root cause", "implementation trade-off", "verified improvement"],
+        "tags": ["Resume Verification", "Observability", "Performance"],
     },
     {
-        "topic": "Testing",
-        "difficulty": "easy",
-        "category": "technical",
-        "question_text": "What is the difference between unit, integration, and regression tests for ML/speech pipelines, and how do you avoid flaky assertions?",
-        "expected_points": ["deterministic seeds", "mocked external HTTP", "frozen dataset snapshots", "paired bootstrap CI"],
-        "tags": ["Testing", "Pytest", "CI/CD"],
-    },
-    {
-        "topic": "Distributed Systems",
+        "topic": "Incident Response",
         "difficulty": "hard",
-        "category": "system_design",
-        "question_text": "Walk through how you guarantee reproducible model benchmarks when datasets, model configs, and codebases evolve concurrently.",
-        "expected_points": ["dataset versioning", "immutable config snapshots", "content hashes (SHA-256)", "audit trail"],
-        "tags": ["Distributed Systems", "System Design", "MLOps"],
+        "category": "stress",
+        "question_text": "Your transcription service p99 latency just tripled in production while WER spiked on mobile uploads. You have 5 minutes to triage—what do you check first?",
+        "expected_points": ["sample rate/codec check", "worker queue depth", "model fallback/circuit breaker", "rollback criteria"],
+        "tags": ["Observability", "System Design", "Stress"],
+    },
+    {
+        "topic": "Core Fundamentals",
+        "difficulty": "easy",
+        "category": "rapid_fire",
+        "question_text": "In 60 seconds: explain the difference between authentication and authorization, and why HTTP 401 vs 403 matters.",
+        "expected_points": ["401 unauthenticated identity", "403 forbidden permissions", "JWT/session verification", "server-side enforcement"],
+        "tags": ["REST API", "FastAPI", "Security"],
     },
     {
         "topic": "Communication",
         "difficulty": "easy",
         "category": "behavioral",
-        "question_text": "Tell me about a time you uncovered a subtle production bug right before a release. How did you diagnose and communicate the trade-offs?",
-        "expected_points": ["STAR structure", "root-cause isolation", "stakeholder communication", "preventative follow-up"],
-        "tags": ["Communication", "Behavioral"],
+        "question_text": "Tell me about a time you uncovered a subtle production bug right before a release. Use Situation, Task, Action, and Result.",
+        "expected_points": ["situation context", "task ownership", "concrete action", "measurable result"],
+        "tags": ["Communication", "Behavioral", "STAR"],
     },
     {
         "topic": "Communication",
         "difficulty": "intermediate",
         "category": "behavioral",
         "question_text": "Describe a disagreement with a teammate over an architectural decision. How did you evaluate options and reach alignment?",
-        "expected_points": ["objective criteria", "active listening", "measurable prototype/benchmark", "outcome"],
-        "tags": ["Communication", "Leadership"],
+        "expected_points": ["situation context", "objective criteria", "collaborative action", "measurable result"],
+        "tags": ["Communication", "Leadership", "STAR"],
     },
     {
-        "topic": "Docker",
-        "difficulty": "easy",
+        "topic": "React",
+        "difficulty": "intermediate",
         "category": "technical",
-        "question_text": "How do you optimize multi-stage Docker builds and health checks for a Python FastAPI + PostgreSQL stack?",
-        "expected_points": ["layer caching", "slim base images", "pg_isready healthcheck", "non-root execution"],
-        "tags": ["Docker", "PostgreSQL", "CI/CD"],
+        "question_text": "Describe how you structure client-side API clients, loading states, and session expiration handling in a Next.js App Router dashboard.",
+        "expected_points": ["centralized API client", "401 token cleanup", "loading skeletons", "error recovery"],
+        "tags": ["React", "Next.js", "TypeScript"],
     },
+]
+
+DEFAULT_PROMPTS = [
+    (
+        "question_generation",
+        "v2.0",
+        "You are an expert technical interview panelist. Generate non-duplicate questions strictly matching each requested interview_mode and grounded in provided resume claims or JD requirements. Never invent resume experience.",
+    ),
+    (
+        "answer_evaluation",
+        "v2.0",
+        "You are an evidence-based interview evaluator. Grade strictly from the candidate's actual answer. Quote verbatim phrases in transcript_evidence. Never mark a concept missing if it appears in the answer. Keep technical_score independent from communication_score.",
+    ),
+    (
+        "report_synthesis",
+        "v2.0",
+        "You are an interview evaluation panel lead. Summarize actual turn scores and evidence into an executive report without fabricating skills or results.",
+    ),
 ]
 
 DEFAULT_SETTINGS = [
@@ -145,6 +179,9 @@ def seed_defaults(db: Session) -> None:
     if not db.scalar(select(QuestionBankItem.id).limit(1)):
         for item in STARTER_QUESTIONS:
             db.add(QuestionBankItem(**item, source="system"))
+    for name, ver, sys_p in DEFAULT_PROMPTS:
+        if not db.scalar(select(PromptVersion).where(PromptVersion.name == name, PromptVersion.version == ver)):
+            db.add(PromptVersion(name=name, version=ver, system_prompt=sys_p, is_active=True))
     for key, val, desc in DEFAULT_SETTINGS:
         if not db.scalar(select(AppSetting).where(AppSetting.key == key)):
             db.add(AppSetting(key=key, value=val, description=desc))

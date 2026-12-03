@@ -12,7 +12,10 @@ from app.models.entities import (
     InterviewSession,
     InterviewTurn,
     JobDescription,
+    PreparationPlan,
     QuestionBankItem,
+    ReadinessProfile,
+    ResumeClaim,
     ResumeDocument,
     User,
 )
@@ -243,6 +246,35 @@ def build_candidate_dashboard(db: Session, user: User) -> dict:
                 })
     recent_activity.sort(key=lambda x: x["at"], reverse=True)
 
+    readiness = db.scalar(select(ReadinessProfile).where(ReadinessProfile.user_id == user.id))
+    active_plan = db.scalar(
+        select(PreparationPlan).where(PreparationPlan.user_id == user.id, PreparationPlan.is_active.is_(True)).order_by(PreparationPlan.id.desc())
+    )
+    plan_summary = None
+    if active_plan:
+        tasks = active_plan.tasks or []
+        completed_tasks = sum(1 for t in tasks if t.status == "completed")
+        next_task = next((t for t in tasks if t.status in ("pending", "needs_practice")), None)
+        plan_summary = {
+            "id": active_plan.id,
+            "title": active_plan.title,
+            "total_tasks": len(tasks),
+            "completed_tasks": completed_tasks,
+            "progress_pct": round((completed_tasks / len(tasks)) * 100.0, 1) if tasks else 0.0,
+            "next_task": {
+                "id": next_task.id,
+                "day_number": next_task.day_number,
+                "topic": next_task.topic,
+                "objective": next_task.objective,
+                "due_date": next_task.due_date,
+                "status": next_task.status,
+            }
+            if next_task
+            else None,
+        }
+
+    claims_total = len(db.scalars(select(ResumeClaim.id).where(ResumeClaim.user_id == user.id)).all())
+
     return {
         "candidate": {
             "id": user.id,
@@ -252,11 +284,21 @@ def build_candidate_dashboard(db: Session, user: User) -> dict:
             "target_role": profile.target_role if profile else "",
             "headline": profile.headline if profile else "",
             "profile_completed": bool(profile and (profile.target_role or profile.skills)),
+            "readiness_completed": bool(readiness),
             "has_resume": len(resumes) > 0,
             "has_jd": len(jds) > 0,
             "active_resume_name": resumes[0].filename if resumes else None,
             "latest_jd_title": latest_jd.title if latest_jd else None,
+            "claims_count": claims_total,
         },
+        "readiness": {
+            "completed": bool(readiness),
+            "objective_quiz_score": readiness.objective_quiz_score if readiness else None,
+            "recommended_difficulty": readiness.recommended_difficulty if readiness else None,
+            "knowledge_gaps": readiness.knowledge_gaps if readiness else [],
+            "suggested_modes": readiness.suggested_modes if readiness else [],
+        },
+        "preparation_plan": plan_summary,
         "overview": {
             "total_interviews": len(sessions),
             "completed_interviews": len(completed),

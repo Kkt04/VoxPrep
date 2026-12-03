@@ -16,6 +16,6 @@ email-validator>=2.1
 alembic>=1.13
 pypdf>=4.0
 pytest>=8.0
-# Optional real ASR engines (not needed for tests):
-# faster-whisper>=1.0
-# vosk>=0.3.45
+# Optional real ASR engines (not needed for tests). Verified with faster-whisper 1.2.1 + vosk 0.3.44:
+# faster-whisper>=1.0   # register provider "faster_whisper", config {"model_size": "tiny.en"}
+# vosk>=0.3.44          # register provider "vosk", config {"model_path": "/abs/path/vosk-model-small-en-us-0.15"}

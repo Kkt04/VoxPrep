@@ -21,13 +21,30 @@ export interface CandidateProfile {
   target_role: string;
   experience_level: "entry" | "intermediate" | "senior" | "staff";
   years_experience: number;
+  education: string;
   location: string;
   bio: string;
   skills: string[];
   preferred_topics: string[];
+  preferred_languages: string[];
+  target_companies: string[];
+  goals: string;
+  readiness_completed: boolean;
   github_url: string;
   linkedin_url: string;
   updated_at: string | null;
+}
+
+export interface ResumeClaim {
+  id: number;
+  resume_id: number;
+  claim_type: string;
+  title: string;
+  claim_text: string;
+  technologies: string[];
+  quantified_impact: string;
+  practiced_count: number;
+  verified_explained: boolean;
 }
 
 export interface ResumeDocument {
@@ -36,6 +53,11 @@ export interface ResumeDocument {
   file_size: number;
   mime_type: string;
   parsed_skills: string[];
+  parsed_projects: string[];
+  parsed_experience: string[];
+  parsed_education: string[];
+  parsed_achievements: string[];
+  claims: ResumeClaim[];
   summary: string;
   extracted_text: string;
   is_active: boolean;
@@ -57,11 +79,53 @@ export interface JobDescription {
   created_at: string;
 }
 
+export interface ReadinessProfile {
+  id: number;
+  assessment_id: number;
+  self_reported_skills: string[];
+  confidence_map: Record<string, number>;
+  objective_quiz_score: number;
+  strongest_areas: string[];
+  knowledge_gaps: string[];
+  communication_strengths: string[];
+  improvement_areas: string[];
+  recommended_difficulty: string;
+  suggested_modes: string[];
+  recommended_topics: string[];
+  updated_at: string | null;
+}
+
+export interface PreparationTask {
+  id: number;
+  day_number: number;
+  topic: string;
+  objective: string;
+  recommended_questions: string[];
+  status: "pending" | "completed" | "skipped" | "needs_practice";
+  due_date: string;
+  completed_at: string | null;
+  notes: string;
+}
+
+export interface PreparationPlan {
+  id: number;
+  title: string;
+  goal_summary: string;
+  duration_days: number;
+  generated_from: Record<string, unknown>;
+  is_active: boolean;
+  created_at: string;
+  completed_tasks: number;
+  total_tasks: number;
+  progress_pct: number;
+  tasks: PreparationTask[];
+}
+
 export interface QuestionBankItem {
   id: number;
   topic: string;
   difficulty: "easy" | "intermediate" | "hard";
-  category: "technical" | "behavioral" | "system_design" | "communication";
+  category: string;
   question_text: string;
   expected_points: string[];
   tags: string[];
@@ -77,11 +141,35 @@ export interface DashboardData {
     target_role: string;
     headline: string;
     profile_completed: boolean;
+    readiness_completed: boolean;
     has_resume: boolean;
     has_jd: boolean;
     active_resume_name: string | null;
     latest_jd_title: string | null;
+    claims_count: number;
   };
+  readiness: {
+    completed: boolean;
+    objective_quiz_score: number | null;
+    recommended_difficulty: string | null;
+    knowledge_gaps: string[];
+    suggested_modes: string[];
+  };
+  preparation_plan: {
+    id: number;
+    title: string;
+    total_tasks: number;
+    completed_tasks: number;
+    progress_pct: number;
+    next_task: {
+      id: number;
+      day_number: number;
+      topic: string;
+      objective: string;
+      due_date: string;
+      status: string;
+    } | null;
+  } | null;
   overview: {
     total_interviews: number;
     completed_interviews: number;
@@ -154,12 +242,25 @@ export interface DashboardData {
   }>;
 }
 
+export interface InterviewModeSpec {
+  mode: string;
+  count: number;
+  duration_minutes: number;
+}
+
 export interface InterviewSessionSummary {
   id: number;
+  user_id?: number;
   title: string;
   target_role: string;
   difficulty: string;
   status: string;
+  modes?: InterviewModeSpec[];
+  interviewer_persona?: string;
+  interview_language?: string;
+  planned_duration_minutes?: number;
+  rubric_version?: string;
+  prompt_version?: string;
   started_at: string;
   completed_at: string | null;
   duration_s: number;
@@ -204,10 +305,12 @@ export interface InterviewTurn {
   turn_index: number;
   is_followup: boolean;
   parent_turn_id: number | null;
+  interview_mode: string;
   question_text: string;
   topic: string;
   difficulty: string;
   grounded_in: string;
+  expected_concepts: string[];
   answer_text: string;
   has_audio: boolean;
   audio_filename: string | null;
@@ -218,18 +321,35 @@ export interface InterviewTurn {
   wer: number | null;
   cer: number | null;
   speaking_rate_wpm: number | null;
+  speech_duration_s: number | null;
+  silence_duration_s: number | null;
   filler_count: number;
   filler_words: Record<string, number>;
+  repeated_phrases: Record<string, number>;
   avg_pause_s: number | null;
   audio_quality_status: string;
   audio_analysis: AudioAnalysisResult | Record<string, never>;
+  word_timestamps: Array<{ word: string; start_s: number; end_s: number; alignment: string }>;
   waveform_peaks: number[];
   technical_score: number | null;
   communication_score: number | null;
   overall_score: number | null;
-  feedback: string;
+  rubric_scores: Record<string, number>;
+  correct_concepts: string[];
   missing_concepts: string[];
+  incorrect_statements: string[];
+  explanation_gap: string;
+  transcript_evidence: string[];
+  suggested_answer: string;
+  feedback: string;
+  prompt_version: string;
+  model_identifier: string;
   evaluation_mode: string;
+  human_review_score: number | null;
+  human_review_comment: string;
+  bookmarked: boolean;
+  needs_revision: boolean;
+  notes: Array<{ id: number; timestamp_s: number; note_text: string; created_at: string }>;
   created_at: string;
   answered_at: string | null;
 }

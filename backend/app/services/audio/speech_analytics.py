@@ -1,5 +1,6 @@
-"""Real speech and waveform analytics computed from decoded audio and transcripts."""
+"""Real speech, pause, repetition, transcript diff, and waveform analytics."""
 import re
+from collections import Counter
 import numpy as np
 from app.services.audio.analysis import AudioError, analyze, load_audio
 
@@ -28,10 +29,8 @@ def compute_waveform_peaks(path: str, num_peaks: int = 120) -> list[float]:
     peaks = [float(np.max(c)) if c.size else 0.0 for c in chunks]
     max_peak = max(peaks) if peaks else 0.0
     if max_peak > 0:
-        peaks = [round(p / max_peak, 4) for p in peaks]
-    else:
-        peaks = [0.0 for _ in peaks]
-    return peaks
+        return [round(p / max_peak, 4) for p in peaks]
+    return [0.0 for _ in peaks]
 
 
 def extract_filler_metrics(transcript: str, duration_s: float) -> dict:
@@ -53,6 +52,72 @@ def extract_filler_metrics(transcript: str, duration_s: float) -> dict:
     }
 
 
+def detect_repeated_phrases(transcript: str) -> dict[str, int]:
+    """Detect non-trivial 2-word and 3-word phrases repeated >= 2 times."""
+    words = re.findall(r"[a-zA-Z0-9']+", (transcript or "").lower())
+    if len(words) < 4:
+        return {}
+    counts: Counter = Counter()
+    for n in (2, 3):
+        for i in range(len(words) - n + 1):
+            phrase = " ".join(words[i : i + n])
+            if len(phrase) >= 6:
+                counts[phrase] += 1
+    return {k: v for k, v in counts.most_common(8) if v >= 2}
+
+
+def build_vad_aligned_word_timestamps(transcript: str, segments: list[dict], duration_s: float) -> list[dict]:
+    """Produce sentence/word playback anchors aligned across detected speech segments."""
+    tokens = (transcript or "").strip().split()
+    if not tokens:
+        return []
+    speech_segs = [s for s in segments if s.get("kind") == "speech"]
+    if not speech_segs and duration_s > 0:
+        speech_segs = [{"start_s": 0.0, "end_s": duration_s}]
+    if not speech_segs:
+        return []
+
+    total_speech = sum(max(0.05, float(s["end_s"]) - float(s["start_s"])) for s in speech_segs)
+    if total_speech <= 0:
+        return []
+
+    out: list[dict] = []
+    # Distribute words proportionally across active speech segments
+    word_idx = 0
+    for seg in speech_segs:
+        seg_start = float(seg["start_s"])
+        seg_len = max(0.05, float(seg["end_s"]) - seg_start)
+        share = max(1, round((seg_len / total_speech) * len(tokens)))
+        seg_words = tokens[word_idx : word_idx + share]
+        if seg is speech_segs[-1]:
+            seg_words = tokens[word_idx:]
+        if not seg_words:
+            continue
+        step = seg_len / len(seg_words)
+        for j, w in enumerate(seg_words):
+            out.append({
+                "word": w,
+                "start_s": round(seg_start + j * step, 2),
+                "end_s": round(seg_start + (j + 1) * step, 2),
+                "alignment": "vad_proportional",
+            })
+        word_idx += len(seg_words)
+        if word_idx >= len(tokens):
+            break
+    return out
+
+
+def compare_transcripts(reference: str, hypothesis: str) -> dict:
+    """Compute missing and repeated words between a verified reference and hypothesis."""
+    ref_words = re.findall(r"[a-zA-Z0-9']+", (reference or "").lower())
+    hyp_words = re.findall(r"[a-zA-Z0-9']+", (hypothesis or "").lower())
+    ref_counts = Counter(ref_words)
+    hyp_counts = Counter(hyp_words)
+    missing = [w for w, c in ref_counts.items() if hyp_counts[w] < c]
+    extra = [w for w, c in hyp_counts.items() if c > ref_counts[w]]
+    return {"missing_words": missing[:20], "extra_or_repeated_words": extra[:20]}
+
+
 def derive_audio_quality_status(analysis_result: dict) -> str:
     issues = analysis_result.get("issues", [])
     severities = {i.get("severity") for i in issues}
@@ -69,8 +134,10 @@ def analyze_speech(audio_path: str | None, transcript: str) -> dict:
     waveform_peaks: list[float] = []
     duration_s = 0.0
     speech_duration_s = 0.0
+    silence_duration_s = 0.0
     pause_durations: list[float] = []
     audio_quality_status = "unknown"
+    word_timestamps: list[dict] = []
 
     if audio_path:
         try:
@@ -79,11 +146,13 @@ def analyze_speech(audio_path: str | None, transcript: str) -> dict:
             metrics = analysis_result.get("metrics", {})
             duration_s = float(metrics.get("duration_s") or 0.0)
             speech_duration_s = float(metrics.get("speech_duration_s") or 0.0)
+            silence_duration_s = round(max(0.0, duration_s - speech_duration_s), 3)
             segs = analysis_result.get("segments", [])
             for idx, seg in enumerate(segs):
                 if seg.get("kind") == "silence" and 0 < idx < len(segs) - 1:
                     pause_durations.append(float(seg["end_s"]) - float(seg["start_s"]))
             audio_quality_status = derive_audio_quality_status(analysis_result)
+            word_timestamps = build_vad_aligned_word_timestamps(transcript, segs, duration_s)
         except AudioError:
             analysis_result = None
 
@@ -96,17 +165,24 @@ def analyze_speech(audio_path: str | None, transcript: str) -> dict:
 
     avg_pause_s = round(sum(pause_durations) / len(pause_durations), 3) if pause_durations else (0.0 if analysis_result else None)
     longest_pause_s = round(max(pause_durations), 3) if pause_durations else (0.0 if analysis_result else None)
+    speech_to_silence_ratio = round(speech_duration_s / max(silence_duration_s, 0.05), 2) if analysis_result else None
+    repeated_phrases = detect_repeated_phrases(transcript)
 
     return {
         "word_count": word_count,
         "speaking_rate_wpm": speaking_rate_wpm,
+        "speech_duration_s": round(speech_duration_s, 3) if analysis_result else None,
+        "silence_duration_s": silence_duration_s if analysis_result else None,
+        "speech_to_silence_ratio": speech_to_silence_ratio,
         "filler_count": filler["filler_count"],
         "filler_rate_per_min": filler["filler_rate_per_min"],
         "filler_breakdown": filler["filler_breakdown"],
+        "repeated_phrases": repeated_phrases,
         "pause_count": len(pause_durations),
         "avg_pause_s": avg_pause_s,
         "longest_pause_s": longest_pause_s,
         "audio_quality_status": audio_quality_status,
         "audio_analysis": analysis_result,
         "waveform_peaks": waveform_peaks,
+        "word_timestamps": word_timestamps,
     }

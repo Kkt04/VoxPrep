@@ -8,14 +8,19 @@ import type {
   DatasetItem,
   DatasetSampleItem,
   ExperimentItem,
+  InterviewModeSpec,
   InterviewSessionDetail,
   InterviewSessionSummary,
   InterviewTurn,
   JobDescription,
   LoginResponse,
   ModelRecordItem,
+  PreparationPlan,
+  PreparationTask,
   QAAssignmentItem,
   QuestionBankItem,
+  ReadinessProfile,
+  ResumeClaim,
   ResumeDocument,
 } from "./types";
 
@@ -49,11 +54,51 @@ export const workspaceApi = {
       trends: DashboardData["trends"];
       skill_gaps: DashboardData["skill_gaps"];
       speech_snapshot: DashboardData["speech_snapshot"];
+      readiness: DashboardData["readiness"];
+      preparation_plan: DashboardData["preparation_plan"];
     }>("/api/workspace/progress"),
   getProfile: () => apiRequest<CandidateProfile>("/api/workspace/profile"),
-  updateProfile: (payload: Omit<CandidateProfile, "user_id" | "name" | "email" | "updated_at">) =>
+  updateProfile: (payload: Omit<CandidateProfile, "user_id" | "name" | "email" | "updated_at" | "readiness_completed">) =>
     apiRequest<CandidateProfile>("/api/workspace/profile", {
       method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  getAssessmentQuestions: () =>
+    apiRequest<{
+      target_roles: string[];
+      interview_modes: Array<{ id: string; label: string; purpose: string }>;
+      technical_questions: Array<{
+        id: string;
+        topic: string;
+        difficulty: string;
+        question: string;
+        options: Array<{ id: string; text: string }>;
+      }>;
+    }>("/api/workspace/assessment/questions"),
+  getAssessment: () =>
+    apiRequest<{
+      assessment: { id: number; status: string; current_step: number; responses: Record<string, unknown> } | null;
+      readiness_profile: ReadinessProfile | null;
+    }>("/api/workspace/assessment"),
+  saveAssessmentProgress: (payload: { current_step: number; responses: Record<string, unknown> }) =>
+    apiRequest<{ id: number; status: string; current_step: number; responses: Record<string, unknown> }>(
+      "/api/workspace/assessment/progress",
+      { method: "PUT", body: JSON.stringify(payload) }
+    ),
+  submitAssessment: (payload: { current_step: number; responses: Record<string, unknown> }) =>
+    apiRequest<{ assessment_id: number; readiness_profile: ReadinessProfile }>("/api/workspace/assessment/submit", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getPlan: () => apiRequest<{ plan: PreparationPlan | null }>("/api/workspace/plan"),
+  generatePlan: (duration_days = 7) =>
+    apiRequest<{ plan: PreparationPlan }>("/api/workspace/plan/generate", {
+      method: "POST",
+      body: JSON.stringify({ duration_days }),
+    }),
+  updatePlanTask: (taskId: number, payload: { status?: string; due_date?: string; notes?: string }) =>
+    apiRequest<PreparationTask>(`/api/workspace/plan/tasks/${taskId}`, {
+      method: "PATCH",
       body: JSON.stringify(payload),
     }),
   listResumes: () => apiRequest<ResumeDocument[]>("/api/workspace/resumes"),
@@ -62,6 +107,12 @@ export const workspaceApi = {
     fd.append("file", file);
     return apiRequest<ResumeDocument>("/api/workspace/resumes", { method: "POST", body: fd });
   },
+  listClaims: () => apiRequest<ResumeClaim[]>("/api/workspace/claims"),
+  updateClaim: (claimId: number, payload: Partial<Pick<ResumeClaim, "title" | "claim_text" | "technologies" | "quantified_impact" | "verified_explained">>) =>
+    apiRequest<ResumeClaim>(`/api/workspace/claims/${claimId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
   downloadResume: (id: number) => apiFetchBlob(`/api/workspace/resumes/${id}/download`),
   deleteResume: (id: number) => apiRequest<{ deleted: boolean }>(`/api/workspace/resumes/${id}`, { method: "DELETE" }),
   listJDs: () => apiRequest<JobDescription[]>("/api/workspace/job-descriptions"),
@@ -107,14 +158,67 @@ export const interviewsApi = {
       `/api/interviews?${qs.toString()}`
     );
   },
+  compare: (sessionA: number, sessionB: number) =>
+    apiRequest<{
+      session_a: {
+        id: number;
+        title: string;
+        target_role: string;
+        rubric_version: string;
+        technical_score: number | null;
+        communication_score: number | null;
+        avg_wpm: number | null;
+        total_fillers: number;
+        avg_pause_s: number | null;
+        rubric_averages: Record<string, number | null>;
+      };
+      session_b: {
+        id: number;
+        title: string;
+        target_role: string;
+        rubric_version: string;
+        technical_score: number | null;
+        communication_score: number | null;
+        avg_wpm: number | null;
+        total_fillers: number;
+        avg_pause_s: number | null;
+        rubric_averages: Record<string, number | null>;
+      };
+      rubric_compatible: boolean;
+      compatibility_note: string;
+      deltas: { technical_score: number | null; communication_score: number | null; fillers: number };
+    }>(`/api/interviews/compare?session_a=${sessionA}&session_b=${sessionB}`),
+  questionHistory: (topic?: string) =>
+    apiRequest<
+      Array<{
+        turn_id: number;
+        session_id: number;
+        session_title: string;
+        topic: string;
+        interview_mode: string;
+        question_text: string;
+        technical_score: number | null;
+        communication_score: number | null;
+        rubric_scores: Record<string, number>;
+        speaking_rate_wpm: number | null;
+        filler_count: number;
+        has_audio: boolean;
+        answered_at: string | null;
+      }>
+    >(`/api/interviews/question-history${topic ? `?topic=${encodeURIComponent(topic)}` : ""}`),
   create: (payload: {
     title?: string;
     target_role: string;
     difficulty: string;
     question_count: number;
+    modes?: InterviewModeSpec[];
+    interviewer_persona?: string;
+    interview_language?: string;
+    planned_duration_minutes?: number;
     resume_id?: number | null;
     job_description_id?: number | null;
     focus_topics?: string[];
+    selected_claim_ids?: number[];
   }) =>
     apiRequest<InterviewSessionDetail>("/api/interviews", {
       method: "POST",
@@ -154,6 +258,25 @@ export const interviewsApi = {
       timeoutMs: 60000,
     });
   },
+  addNote: (sessionId: number, payload: { turn_id: number; timestamp_s: number; note_text: string }) =>
+    apiRequest<{ id: number; turn_id: number; timestamp_s: number; note_text: string; created_at: string }>(
+      `/api/interviews/${sessionId}/notes`,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  deleteNote: (sessionId: number, noteId: number) =>
+    apiRequest<{ deleted: boolean }>(`/api/interviews/${sessionId}/notes/${noteId}`, { method: "DELETE" }),
+  upsertBookmark: (sessionId: number, payload: { turn_id: number; label: string; needs_revision: boolean }) =>
+    apiRequest<{ id: number; turn_id: number; label: string; needs_revision: boolean }>(
+      `/api/interviews/${sessionId}/bookmarks`,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
+  deleteBookmark: (sessionId: number, turnId: number) =>
+    apiRequest<{ deleted: boolean }>(`/api/interviews/${sessionId}/bookmarks/${turnId}`, { method: "DELETE" }),
+  reviewTurn: (sessionId: number, turnId: number, payload: { human_review_score: number; human_review_comment: string }) =>
+    apiRequest<{ turn_id: number; human_review_score: number; human_review_comment: string }>(
+      `/api/interviews/${sessionId}/turns/${turnId}/review`,
+      { method: "PATCH", body: JSON.stringify(payload) }
+    ),
   getTurnAudio: (sessionId: number, turnId: number) => apiFetchBlob(`/api/interviews/${sessionId}/turns/${turnId}/audio`),
   complete: (sessionId: number) =>
     apiRequest<InterviewSessionDetail>(`/api/interviews/${sessionId}/complete`, { method: "POST", timeoutMs: 45000 }),
@@ -216,11 +339,16 @@ export const speechApi = {
       reference_text: string | null;
       wer: number | null;
       cer: number | null;
+      transcript_diff: { missing_words: string[]; extra_or_repeated_words: string[] } | null;
       speech_analytics: {
         word_count: number;
         speaking_rate_wpm: number | null;
+        speech_duration_s: number | null;
+        silence_duration_s: number | null;
+        speech_to_silence_ratio: number | null;
         filler_count: number;
         filler_breakdown: Record<string, number>;
+        repeated_phrases: Record<string, number>;
         pause_count: number;
         avg_pause_s: number | null;
         audio_quality_status: string;
@@ -294,6 +422,47 @@ export const mlLabApi = {
         error: string;
       }>;
     }>(`/api/experiments/${eid}/results`),
+  getBlindEval: (eid: number) =>
+    apiRequest<{
+      experiment_id: number;
+      pairs: Array<{
+        sample_id: number;
+        option_a_hypothesis: string;
+        option_b_hypothesis: string;
+        /** Only present after this reviewer has rated the pair. */
+        mapping?: Record<string, number>;
+      }>;
+      submitted: Array<{
+        id: number;
+        sample_id: number;
+        preferred_choice: string;
+        mapping: Record<string, number>;
+        correctness_a: number;
+        correctness_b: number;
+        intelligibility_a: number;
+        intelligibility_b: number;
+        missing_words_note: string;
+        comment: string;
+      }>;
+      model_preference: { wins_by_model_version: Record<string, number>; ties_or_neither: number; n: number };
+    }>(`/api/experiments/${eid}/blind-eval`),
+  submitBlindEval: (
+    eid: number,
+    payload: {
+      sample_id: number;
+      preferred_choice: string;
+      correctness_a: number;
+      correctness_b: number;
+      intelligibility_a: number;
+      intelligibility_b: number;
+      missing_words_note?: string;
+      comment?: string;
+    }
+  ) =>
+    apiRequest<{ id: number; preferred_choice: string; revealed_mapping: Record<string, number> }>(
+      `/api/experiments/${eid}/blind-eval`,
+      { method: "POST", body: JSON.stringify(payload) }
+    ),
   listRegressions: () =>
     apiRequest<
       Array<{
@@ -335,6 +504,64 @@ export const mlLabApi = {
         mean_latency_ms: number;
       }>
     >("/api/models/performance"),
+  listPrompts: () =>
+    apiRequest<
+      Array<{
+        id: number;
+        name: string;
+        version: string;
+        system_prompt: string;
+        model_identifier: string;
+        is_active: boolean;
+        created_at: string;
+      }>
+    >("/api/ml-lab/prompts"),
+  createPrompt: (payload: { name: string; version: string; system_prompt: string; is_active: boolean; model_identifier?: string }) =>
+    apiRequest<{ id: number; name: string; version: string }>("/api/ml-lab/prompts", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  activatePrompt: (id: number) =>
+    apiRequest<{ id: number; is_active: boolean }>(`/api/ml-lab/prompts/${id}/activate`, { method: "PATCH" }),
+  listQATests: () =>
+    apiRequest<{
+      reliability: {
+        total_runs: number;
+        pass_rate: number | null;
+        duplicate_question_rate: number | null;
+        invalid_response_rate: number | null;
+        unsupported_feedback_rate: number | null;
+        context_retention_failure_rate: number | null;
+        invented_skill_rate: number | null;
+        false_missing_concept_rate: number | null;
+        evaluation_consistency_rate: number | null;
+        avg_latency_ms: number | null;
+      };
+      runs: Array<{
+        id: number;
+        prompt_version_id: number | null;
+        test_name: string;
+        checks: Record<string, boolean>;
+        passed: boolean;
+        latency_ms: number;
+        failure_reason: string;
+        generated_output: Record<string, unknown>;
+        created_at: string;
+      }>;
+    }>("/api/ml-lab/qa-tests"),
+  runQATest: (
+    payload: {
+      prompt_version_id?: number | null;
+      target_role?: string;
+      resume_text?: string;
+      jd_text?: string;
+      sample_answer?: string;
+    } = {}
+  ) =>
+    apiRequest<{ id: number; test_name: string; checks: Record<string, boolean>; passed: boolean; latency_ms: number }>(
+      "/api/ml-lab/qa-tests/run",
+      { method: "POST", body: JSON.stringify(payload), timeoutMs: 120000 }
+    ),
 };
 
 export const adminApi = {
@@ -362,6 +589,20 @@ export const adminApi = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+  listInterviews: () =>
+    apiRequest<
+      Array<{
+        id: number;
+        title: string;
+        target_role: string;
+        candidate_id: number;
+        candidate_name: string;
+        status: string;
+        technical_score: number | null;
+        communication_score: number | null;
+        started_at: string;
+      }>
+    >("/api/admin/interviews"),
   listQAAssignments: (status?: string) =>
     apiRequest<QAAssignmentItem[]>(`/api/qa/assignments${status ? `?status=${status}` : ""}`),
   createQAAssignment: (payload: {

@@ -1,4 +1,4 @@
-"""Resume text extraction and deterministic skill / JD matching utilities."""
+"""Resume text extraction, claim extraction, and deterministic skill / JD matching utilities."""
 import io
 import os
 import re
@@ -52,6 +52,86 @@ def summarize_text(text: str, max_chars: int = 420) -> str:
     if len(cleaned) <= max_chars:
         return cleaned
     return cleaned[: max_chars - 3].rstrip() + "..."
+
+
+def extract_resume_structure_and_claims(text: str) -> dict:
+    """Extract grounded sections and verifiable claims strictly from resume text."""
+    lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
+    section = "experience"
+    projects: list[str] = []
+    experience: list[str] = []
+    education: list[str] = []
+    achievements: list[str] = []
+    claims: list[dict] = []
+
+    metric_re = re.compile(r"(\d+(?:\.\d+)?\s*(?:%|x|ms|s|sec|hrs?|k|m|\+)|reduced|improved|increased|scaled|built|designed|optimized)", re.I)
+
+    for raw_line in lines:
+        clean = raw_line.lstrip("-•*0123456789. \t")
+        low = clean.lower().rstrip(":")
+        if low in ("projects", "key projects", "selected projects"):
+            section = "project"
+            continue
+        if low in ("experience", "work experience", "employment"):
+            section = "experience"
+            continue
+        if low in ("education", "academic background"):
+            section = "education"
+            continue
+        if low in ("achievements", "awards", "certifications", "publications"):
+            section = "achievement"
+            continue
+        if low in ("skills", "technical skills", "summary"):
+            section = "skills"
+            continue
+
+        if len(clean) < 12:
+            continue
+
+        if section == "project":
+            projects.append(clean)
+        elif section == "experience":
+            experience.append(clean)
+        elif section == "education":
+            education.append(clean)
+        elif section == "achievement":
+            achievements.append(clean)
+
+        # Capture concrete technical or quantified claims grounded directly in this line
+        techs = extract_skills_from_text(clean)
+        has_metric = bool(metric_re.search(clean))
+        if (section in ("project", "experience", "achievement") or has_metric or len(techs) >= 1) and len(clean) >= 20:
+            impact_match = re.search(r"(\d+(?:\.\d+)?\s*(?:%|x|ms|s|users|req/s|rps|k|m))", clean, re.I)
+            claims.append({
+                "claim_type": section if section in ("project", "experience", "achievement", "education") else "experience",
+                "title": clean[:72] + ("..." if len(clean) > 72 else ""),
+                "claim_text": clean,
+                "technologies": techs,
+                "quantified_impact": impact_match.group(1) if impact_match else "",
+            })
+
+    # If resume was a single dense paragraph with no line breaks, split by sentences
+    if not claims and text:
+        for sent in re.split(r"(?<=[.!?])\s+", text.strip()):
+            sent = sent.strip()
+            if len(sent) >= 25:
+                techs = extract_skills_from_text(sent)
+                if techs or metric_re.search(sent):
+                    claims.append({
+                        "claim_type": "experience",
+                        "title": sent[:72] + ("..." if len(sent) > 72 else ""),
+                        "claim_text": sent,
+                        "technologies": techs,
+                        "quantified_impact": "",
+                    })
+
+    return {
+        "parsed_projects": projects[:12],
+        "parsed_experience": experience[:15],
+        "parsed_education": education[:8],
+        "parsed_achievements": achievements[:10],
+        "claims": claims[:20],
+    }
 
 
 def analyze_jd_heuristic(jd_text: str, resume_skills: list[str]) -> dict:

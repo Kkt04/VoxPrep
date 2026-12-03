@@ -18,7 +18,18 @@ class FasterWhisperAdapter(ASRAdapter):
         key = (size, self.config.get("compute_type", "int8"))
         if key not in self._cache:
             self._cache[key] = WhisperModel(size, device=self.config.get("device", "cpu"), compute_type=key[1])
-        segs, info = self._cache[key].transcribe(audio_path, language=language, beam_size=self.config.get("beam_size", 5))
+        # Decode with SoundFile/librosa and pass a 16 kHz mono float32 array. This avoids
+        # faster-whisper's PyAV file decoder, whose API breaks across PyAV versions.
+        import librosa
+        import numpy as np
+        import soundfile as sf
+        data, sr = sf.read(audio_path, dtype="float32", always_2d=True)
+        mono = data.mean(axis=1)
+        if sr != 16000:
+            mono = librosa.resample(mono, orig_sr=sr, target_sr=16000)
+        segs, info = self._cache[key].transcribe(
+            np.ascontiguousarray(mono, dtype=np.float32), language=language, beam_size=self.config.get("beam_size", 5)
+        )
         return " ".join(s.text for s in segs), info.language
 
 

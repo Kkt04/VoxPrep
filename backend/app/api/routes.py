@@ -1,6 +1,6 @@
 import csv, hashlib, io, os, re, uuid
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
@@ -11,11 +11,12 @@ import soundfile as sf
 from app.api.deps import audit, current_user, get_dataset_for, require_roles
 from app.core.config import get_settings, is_demo_auth_enabled
 from app.core.db import get_db
+from app.core.ratelimit import client_ip, enforce, failed_login_limiter, register_limiter
 from app.core.security import create_token, hash_password, verify_password
 from app.models.entities import (Annotation, Dataset, DatasetSample, Experiment, ExperimentResult, ModelRecord,
                                  ModelVersion, RegressionReport, User, AuditLog)
 from app.services.audio.analysis import AudioError, analyze
-from app.services.audio.speech_analytics import analyze_speech, compute_waveform_peaks
+from app.services.audio.speech_analytics import analyze_speech, compare_transcripts, compute_waveform_peaks
 from app.services.evaluation.metrics import cer, cohens_kappa, compare_runs, wer
 from app.services.llm.groq_service import GroqService, LLMUnavailable
 from app.services.speech.adapters import get_adapter
@@ -40,8 +41,11 @@ class LoginIn(BaseModel):
 
 
 @router.post("/auth/register", status_code=201)
-def register(body: RegisterIn, db: Session = Depends(get_db)):
+def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
     # Public registration always creates a candidate; roles are changed only by admins.
+    ip = client_ip(request)
+    enforce(register_limiter, ip)
+    register_limiter.hit(ip)
     u = User(email=body.email.lower(), name=body.name, password_hash=hash_password(body.password), role="candidate")
     db.add(u)
     try:
@@ -54,11 +58,15 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
 
 
 @router.post("/auth/login")
-def login(body: LoginIn, db: Session = Depends(get_db)):
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
+    key = f"{client_ip(request)}|{body.email.lower()}"
+    enforce(failed_login_limiter, key)
     u = db.scalar(select(User).where(User.email == body.email.lower()))
     if not u or not u.is_active or not verify_password(body.password, u.password_hash):
+        failed_login_limiter.hit(key)
         audit(db, u.id if u else None, "login_failed", body.email.lower())
         raise HTTPException(401, "Invalid credentials")
+    failed_login_limiter.reset(key)
     audit(db, u.id, "login", f"user:{u.id}")
     expires = 60 * 24 * 7 if body.remember_me else None
     return {"access_token": create_token(u.id, u.role, expires_minutes=expires), "token_type": "bearer", "role": u.role}
@@ -329,6 +337,7 @@ async def transcribe_speech(
     speech = analyze_speech(audio_path, res.text)
     wer_val = round(wer(ref_text, res.text), 4) if ref_text else None
     cer_val = round(cer(ref_text, res.text), 4) if ref_text else None
+    diff = compare_transcripts(ref_text, res.text) if ref_text else None
     if cleanup_path and os.path.isfile(cleanup_path):
         os.remove(cleanup_path)
 
@@ -340,14 +349,20 @@ async def transcribe_speech(
         "reference_text": ref_text,
         "wer": wer_val,
         "cer": cer_val,
+        "transcript_diff": diff,
         "speech_analytics": {
             "word_count": speech["word_count"],
             "speaking_rate_wpm": speech["speaking_rate_wpm"],
+            "speech_duration_s": speech["speech_duration_s"],
+            "silence_duration_s": speech["silence_duration_s"],
+            "speech_to_silence_ratio": speech["speech_to_silence_ratio"],
             "filler_count": speech["filler_count"],
             "filler_breakdown": speech["filler_breakdown"],
+            "repeated_phrases": speech["repeated_phrases"],
             "pause_count": speech["pause_count"],
             "avg_pause_s": speech["avg_pause_s"],
             "audio_quality_status": speech["audio_quality_status"],
+            "word_timestamps": speech["word_timestamps"],
         },
     }
 

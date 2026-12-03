@@ -17,6 +17,8 @@ class QuestionItem(BaseModel):
     topic: str
     difficulty: str
     grounded_in: str  # which resume/JD item this question is based on
+    interview_mode: str = "technical"
+    expected_concepts: list[str] = []
 
 
 class QuestionSet(BaseModel):
@@ -32,12 +34,29 @@ class JDAnalysisOut(BaseModel):
     analysis_summary: str
 
 
+class RubricScoresOut(BaseModel):
+    technical_correctness: float = Field(ge=0, le=10)
+    relevance: float = Field(ge=0, le=10)
+    completeness: float = Field(ge=0, le=10)
+    conceptual_understanding: float = Field(ge=0, le=10)
+    logical_reasoning: float = Field(ge=0, le=10)
+    problem_solving: float = Field(ge=0, le=10)
+    explanation_quality: float = Field(ge=0, le=10)
+    communication_clarity: float = Field(ge=0, le=10)
+
+
 class AnswerEvaluationOut(BaseModel):
     technical_score: float = Field(ge=0, le=100)
     communication_score: float = Field(ge=0, le=100)
     overall_score: float = Field(ge=0, le=100)
-    feedback: str
+    rubric_scores: RubricScoresOut
+    correct_concepts: list[str] = []
     missing_concepts: list[str] = []
+    incorrect_statements: list[str] = []
+    explanation_gap: str = ""
+    transcript_evidence: list[str] = []
+    suggested_answer: str = ""
+    feedback: str
     followup_question: str | None = None
 
 
@@ -60,6 +79,13 @@ class GroqService:
         except RuntimeError:
             return False
 
+    @staticmethod
+    def active_model_id() -> str:
+        try:
+            return get_settings().groq_model or "unconfigured"
+        except RuntimeError:
+            return "unconfigured"
+
     def _check(self):
         s = get_settings()
         if not s.groq_api_key or not s.groq_model:
@@ -70,10 +96,10 @@ class GroqService:
         s = self._check()
         payload = {
             "model": s.groq_model,
-            "temperature": 0.3,
+            "temperature": 0.25,
             "response_format": {"type": "json_object"},
             "messages": [
-                {"role": "system", "content": system + " Respond with JSON only."},
+                {"role": "system", "content": system + " Respond with valid JSON only."},
                 {"role": "user", "content": user},
             ],
         }
@@ -109,6 +135,29 @@ class GroqService:
         user = f"RESUME:\n{resume_summary}\n\nJOB DESCRIPTION:\n{jd_summary}\n\nGenerate {n} questions, difficulty={difficulty}."
         return self.chat_json(system, user, QuestionSet)
 
+    def generate_questions_multi_mode(
+        self,
+        resume_summary: str,
+        jd_summary: str,
+        modes_spec: str,
+        difficulty: str,
+        persona: str,
+        language: str,
+        system_override: str | None = None,
+    ) -> QuestionSet:
+        system = system_override or (
+            "You are an expert technical interview panelist. Generate non-duplicate questions strictly matching "
+            "each requested interview_mode and grounded in provided resume claims or JD requirements. Never invent "
+            "resume experience. Include expected_concepts for evidence-based grading. "
+            'Schema: {"questions":[{"question":str,"topic":str,"difficulty":str,"grounded_in":str,"interview_mode":str,"expected_concepts":[str]}]}'
+        )
+        user = (
+            f"PERSONA: {persona} | LANGUAGE: {language} | DIFFICULTY: {difficulty}\n"
+            f"MODE BREAKDOWN: {modes_spec}\n"
+            f"RESUME & CLAIMS:\n{resume_summary}\n\nJOB DESCRIPTION:\n{jd_summary}"
+        )
+        return self.chat_json(system, user, QuestionSet)
+
     def analyze_job_description(self, jd_text: str, resume_summary: str) -> JDAnalysisOut:
         system = (
             "You are a senior hiring advisor. Extract skills and requirements strictly from the provided job description "
@@ -122,25 +171,45 @@ class GroqService:
         self,
         question: str,
         topic: str,
+        interview_mode: str,
+        expected_concepts: list[str],
         answer_text: str,
         resume_summary: str,
         jd_summary: str,
         speech_summary: str,
+        system_override: str | None = None,
     ) -> AnswerEvaluationOut:
-        system = (
-            "You are a strict technical & communication interviewer. Score the candidate answer objectively (0-100). "
-            "Identify concrete missing concepts and optionally propose one concise adaptive follow-up question if gaps remain. "
-            'Schema: {"technical_score":float,"communication_score":float,"overall_score":float,"feedback":str,"missing_concepts":[str],"followup_question":str|null}'
+        system = system_override or (
+            "You are an evidence-based interview evaluator. Grade strictly from the candidate's actual answer. "
+            "Quote verbatim phrases in transcript_evidence. Never mark a concept missing if it appears in the answer. "
+            "Keep technical_score (content) independent from communication_score (delivery). "
+            'Schema: {"technical_score":float,"communication_score":float,"overall_score":float,'
+            '"rubric_scores":{"technical_correctness":float,"relevance":float,"completeness":float,'
+            '"conceptual_understanding":float,"logical_reasoning":float,"problem_solving":float,'
+            '"explanation_quality":float,"communication_clarity":float},'
+            '"correct_concepts":[str],"missing_concepts":[str],"incorrect_statements":[str],'
+            '"explanation_gap":str,"transcript_evidence":[str],"suggested_answer":str,'
+            '"feedback":str,"followup_question":str|null}'
         )
         user = (
-            f"TOPIC: {topic}\nQUESTION: {question}\nANSWER:\n{answer_text}\n\n"
-            f"SPEECH METRICS: {speech_summary}\nRESUME CONTEXT: {resume_summary or 'N/A'}\nJD CONTEXT: {jd_summary or 'N/A'}"
+            f"MODE: {interview_mode} | TOPIC: {topic}\n"
+            f"QUESTION: {question}\n"
+            f"EXPECTED CONCEPTS: {expected_concepts}\n"
+            f"CANDIDATE ANSWER:\n{answer_text}\n\n"
+            f"SPEECH DELIVERY METRICS (for communication context only): {speech_summary}\n"
+            f"RESUME CONTEXT: {resume_summary or 'N/A'}\nJD CONTEXT: {jd_summary or 'N/A'}"
         )
         return self.chat_json(system, user, AnswerEvaluationOut)
 
-    def synthesize_interview_report(self, title: str, target_role: str, turns_summary: str) -> InterviewReportOut:
-        system = (
-            "You are an interview evaluation panel lead. Summarize actual turn scores and feedback into an executive report. "
+    def synthesize_interview_report(
+        self,
+        title: str,
+        target_role: str,
+        turns_summary: str,
+        system_override: str | None = None,
+    ) -> InterviewReportOut:
+        system = system_override or (
+            "You are an interview evaluation panel lead. Summarize actual turn scores and evidence into an executive report. "
             "Do not fabricate skills or results not present in the turns. "
             'Schema: {"report_summary":str,"strengths":[str],"improvements":[str],"recommended_topics":[str]}'
         )

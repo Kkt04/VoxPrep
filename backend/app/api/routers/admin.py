@@ -267,6 +267,29 @@ def get_admin_settings(db: Session = Depends(get_db), admin: User = Depends(requ
     ]
 
 
+@router.get("/admin/interviews")
+def list_interviews_for_review(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("reviewer", "admin")),
+):
+    rows = db.scalars(select(InterviewSession).order_by(InterviewSession.started_at.desc()).limit(50)).all()
+    users_map = {u.id: u for u in db.scalars(select(User)).all()}
+    return [
+        {
+            "id": s.id,
+            "title": s.title,
+            "target_role": s.target_role,
+            "candidate_id": s.user_id,
+            "candidate_name": users_map[s.user_id].name if s.user_id in users_map else f"User #{s.user_id}",
+            "status": s.status,
+            "technical_score": s.technical_score,
+            "communication_score": s.communication_score,
+            "started_at": s.started_at.isoformat(),
+        }
+        for s in rows
+    ]
+
+
 @router.put("/admin/settings")
 def update_admin_settings(
     body: SettingsUpdateIn,

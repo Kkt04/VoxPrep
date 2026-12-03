@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Briefcase, Download, FileText, Plus, RefreshCw, Save, Trash2, Upload, UserCircle2 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
@@ -21,6 +22,13 @@ import {
 import { workspaceApi } from "@/lib/api/modules";
 import type { CandidateProfile, JobDescription, ResumeDocument } from "@/lib/api/types";
 import { formatDateTime } from "@/lib/utils";
+
+function splitList(v: string): string[] {
+  return v
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
 
 function ProfileWorkspaceContent() {
   const searchParams = useSearchParams();
@@ -45,6 +53,10 @@ function ProfileWorkspaceContent() {
   const [topicsStr, setTopicsStr] = useState("");
   const [githubUrl, setGithubUrl] = useState("");
   const [linkedinUrl, setLinkedinUrl] = useState("");
+  const [education, setEducation] = useState("");
+  const [languagesStr, setLanguagesStr] = useState("");
+  const [companiesStr, setCompaniesStr] = useState("");
+  const [goals, setGoals] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Resumes state
@@ -80,6 +92,10 @@ function ProfileWorkspaceContent() {
       setTopicsStr((p.preferred_topics || []).join(", "));
       setGithubUrl(p.github_url || "");
       setLinkedinUrl(p.linkedin_url || "");
+      setEducation(p.education || "");
+      setLanguagesStr((p.preferred_languages || []).join(", "));
+      setCompaniesStr((p.target_companies || []).join(", "));
+      setGoals(p.goals || "");
       setResumes(rs);
       setJds(jdList);
     } catch (err) {
@@ -108,6 +124,10 @@ function ProfileWorkspaceContent() {
         preferred_topics: topicsStr.split(",").map((t) => t.trim()).filter(Boolean),
         github_url: githubUrl,
         linkedin_url: linkedinUrl,
+        education,
+        preferred_languages: splitList(languagesStr),
+        target_companies: splitList(companiesStr),
+        goals,
       });
       setProfile(updated);
       toast("success", "Profile saved", "Your candidate profile has been updated.");
@@ -332,6 +352,35 @@ function ProfileWorkspaceContent() {
                   </div>
                 </div>
 
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-content-secondary">Education</label>
+                    <Input value={education} onChange={(e) => setEducation(e.target.value)} placeholder="B.Tech Computer Science" />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-content-secondary">
+                      Interview Languages (comma-separated)
+                    </label>
+                    <Input value={languagesStr} onChange={(e) => setLanguagesStr(e.target.value)} placeholder="English, Hindi" />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-content-secondary">
+                      Target Companies (comma-separated)
+                    </label>
+                    <Input value={companiesStr} onChange={(e) => setCompaniesStr(e.target.value)} placeholder="Optional" />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-content-secondary">Preparation Goals</label>
+                  <Textarea
+                    rows={2}
+                    value={goals}
+                    onChange={(e) => setGoals(e.target.value)}
+                    placeholder="e.g. Clear backend internship interviews in 6 weeks"
+                  />
+                </div>
+
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-content-secondary">Professional Bio</label>
                   <Textarea
@@ -440,6 +489,41 @@ function ProfileWorkspaceContent() {
                       <p className="mt-3 rounded-lg border border-borderc bg-surface-inset p-3 text-xs leading-relaxed text-content-secondary">
                         {r.summary}
                       </p>
+
+                      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {(
+                          [
+                            ["Projects", r.parsed_projects],
+                            ["Experience", r.parsed_experience],
+                            ["Education", r.parsed_education],
+                            ["Achievements", r.parsed_achievements],
+                          ] as Array<[string, string[]]>
+                        )
+                          .filter(([, items]) => items && items.length > 0)
+                          .map(([label, items]) => (
+                            <div key={label}>
+                              <p className="text-[11px] font-semibold uppercase tracking-wide text-content-muted">{label}</p>
+                              <ul className="mt-1 space-y-1 text-xs text-content-secondary">
+                                {items.slice(0, 5).map((it, i) => (
+                                  <li key={i} className="line-clamp-2">
+                                    • {it}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ))}
+                      </div>
+
+                      {r.claims.length > 0 && (
+                        <div className="mt-3 flex items-center justify-between rounded-lg border border-borderc px-3 py-2 text-xs">
+                          <span className="text-content-secondary">
+                            {r.claims.length} verifiable claim(s) extracted from this resume
+                          </span>
+                          <Link href="/workspace/claims" className="font-medium text-[#286FEC] hover:underline">
+                            Review claims
+                          </Link>
+                        </div>
+                      )}
                     </Card>
                   ))}
                 </div>

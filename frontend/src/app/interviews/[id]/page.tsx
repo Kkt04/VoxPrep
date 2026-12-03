@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   AudioWaveform,
@@ -15,8 +15,9 @@ import {
   Square,
   Upload,
 } from "lucide-react";
-import { WaveformPlayer } from "@/components/audio/WaveformPlayer";
+import { ReplayPanel } from "@/components/interviews/ReplayPanel";
 import { AppShell } from "@/components/layout/AppShell";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
 import { Badge, Button, Card, CardHeader, ErrorState, Input, Select, Skeleton, Textarea } from "@/components/ui/Primitives";
 import { useAudioRecorder } from "@/hooks/useAudioRecorder";
@@ -24,10 +25,13 @@ import { interviewsApi } from "@/lib/api/modules";
 import type { InterviewSessionDetail, InterviewTurn } from "@/lib/api/types";
 import { formatDateTime, formatDuration } from "@/lib/utils";
 
-export default function InterviewDetailPage() {
+function InterviewDetailContent() {
   const params = useParams<{ id: string }>();
   const sessionId = Number(params.id);
+  const searchParams = useSearchParams();
+  const requestedTurn = Number(searchParams.get("turn")) || null;
   const { toast } = useToast();
+  const { user } = useAuth();
 
   const [session, setSession] = useState<InterviewSessionDetail | null>(null);
   const [selectedTurnId, setSelectedTurnId] = useState<number | null>(null);
@@ -53,6 +57,7 @@ export default function InterviewDetailPage() {
       setSession(data);
       setSelectedTurnId((prev) => {
         if (prev && data.turns.some((t) => t.id === prev)) return prev;
+        if (requestedTurn && data.turns.some((t) => t.id === requestedTurn)) return requestedTurn;
         const firstUnanswered = data.turns.find((t) => !t.answered_at);
         return (firstUnanswered || data.turns[0])?.id ?? null;
       });
@@ -60,6 +65,15 @@ export default function InterviewDetailPage() {
       setError(err instanceof Error ? err.message : "Failed to load interview session");
     } finally {
       setLoading(false);
+    }
+  }, [sessionId, requestedTurn]);
+
+  // Refresh after notes/bookmarks/reviews without flashing the loading skeleton.
+  const reloadQuiet = useCallback(async () => {
+    try {
+      setSession(await interviewsApi.get(sessionId));
+    } catch {
+      /* keep current view; next action surfaces errors */
     }
   }, [sessionId]);
 
@@ -180,6 +194,18 @@ export default function InterviewDetailPage() {
                 {session.target_role} · Started {formatDateTime(session.started_at)} · Duration{" "}
                 {formatDuration(session.duration_s)} · Evaluation mode: {session.evaluation_mode}
               </p>
+              {session.modes && session.modes.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {session.modes.map((m, i) => (
+                    <Badge key={i} tone="accent">
+                      {m.mode.replace(/_/g, " ")} · {m.count}q · {m.duration_minutes}m
+                    </Badge>
+                  ))}
+                  {session.interviewer_persona && <Badge>{session.interviewer_persona.replace(/_/g, " ")}</Badge>}
+                  {session.interview_language && <Badge>{session.interview_language}</Badge>}
+                  {session.rubric_version && <Badge>rubric {session.rubric_version}</Badge>}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -291,6 +317,11 @@ export default function InterviewDetailPage() {
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-content-primary">
                           Q{t.turn_index} · {t.topic}
+                          {(t.bookmarked || t.needs_revision) && (
+                            <span className="ml-1.5 rounded-full bg-violet-500/15 px-2 py-0.5 text-[10px] text-violet-500">
+                              {t.needs_revision ? "Revise" : "Saved"}
+                            </span>
+                          )}
                           {t.is_followup && (
                             <span className="ml-1.5 rounded-full bg-[#286FEC]/15 px-2 py-0.5 text-[10px] text-[#286FEC]">
                               Follow-up
@@ -321,6 +352,7 @@ export default function InterviewDetailPage() {
                     <div className="flex items-center gap-2">
                       <Badge tone="accent">{activeTurn.topic}</Badge>
                       <Badge tone="neutral">{activeTurn.difficulty}</Badge>
+                      <Badge tone="neutral">{activeTurn.interview_mode.replace(/_/g, " ")}</Badge>
                       {activeTurn.is_followup && <Badge tone="warning">Adaptive Follow-up</Badge>}
                     </div>
                     <span className="text-[11px] text-content-muted">Grounded in: {activeTurn.grounded_in}</span>
@@ -331,78 +363,12 @@ export default function InterviewDetailPage() {
                   </h2>
 
                   {activeTurn.answered_at ? (
-                    <div className="mt-5 space-y-5 border-t border-borderc pt-5">
-                      {/* Audio Replay & Waveform */}
-                      {activeTurn.has_audio && (
-                        <WaveformPlayer
-                          audioApiPath={`/api/interviews/${session.id}/turns/${activeTurn.id}/audio`}
-                          peaks={activeTurn.waveform_peaks}
-                          durationS={activeTurn.audio_duration_s || 0}
-                          segments={(activeTurn.audio_analysis as { segments?: Array<{ kind: "speech" | "silence"; start_s: number; end_s: number }> })?.segments || []}
-                          title={activeTurn.audio_filename || `Turn ${activeTurn.turn_index} recording`}
-                        />
-                      )}
-
-                      {/* Answer / Transcript */}
-                      <div className="rounded-lg border border-borderc bg-surface-inset p-4">
-                        <p className="text-xs font-medium text-content-muted">Submitted Answer / Transcript</p>
-                        <p className="mt-1.5 whitespace-pre-wrap text-sm text-content-primary">
-                          {activeTurn.answer_text || activeTurn.transcript_text || "—"}
-                        </p>
-                      </div>
-
-                      {/* Scores & Speech Metrics */}
-                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        <div className="rounded-xl border border-borderc p-3">
-                          <p className="text-[11px] text-content-muted">Technical Quality</p>
-                          <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-[#286FEC]">
-                            {activeTurn.technical_score}/100
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-borderc p-3">
-                          <p className="text-[11px] text-content-muted">Communication</p>
-                          <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-emerald-500">
-                            {activeTurn.communication_score}/100
-                          </p>
-                        </div>
-                        <div className="rounded-lg border border-borderc p-3">
-                          <p className="text-[11px] text-content-muted">Speaking Pace</p>
-                          <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums">
-                            {activeTurn.speaking_rate_wpm !== null ? `${activeTurn.speaking_rate_wpm}` : "—"}
-                            <span className="ml-1 text-[11px] font-normal text-content-muted">WPM</span>
-                          </p>
-                        </div>
-                        <div className="rounded-lg border border-borderc p-3">
-                          <p className="text-[11px] text-content-muted">Fillers / Quality</p>
-                          <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
-                            {activeTurn.filler_count} · {activeTurn.audio_quality_status}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Feedback & Missing Concepts */}
-                      <div className="space-y-2 rounded-lg border border-borderc bg-surface-inset p-4">
-                        <p className="text-xs font-semibold text-content-primary">Evaluation Feedback</p>
-                        <p className="text-xs leading-relaxed text-content-secondary">{activeTurn.feedback}</p>
-                        {activeTurn.missing_concepts.length > 0 && (
-                          <div className="pt-1">
-                            <span className="text-[11px] text-content-muted">Missing concepts: </span>
-                            <div className="mt-1 flex flex-wrap gap-1.5">
-                              {activeTurn.missing_concepts.map((mc) => (
-                                <Badge key={mc} tone="warning">
-                                  {mc}
-                                </Badge>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                        {activeTurn.wer !== null && (
-                          <p className="pt-1 font-mono text-[11px] text-emerald-500">
-                            Verified Transcript Benchmark — WER: {activeTurn.wer} | CER: {activeTurn.cer}
-                          </p>
-                        )}
-                      </div>
-                    </div>
+                    <ReplayPanel
+                      sessionId={session.id}
+                      sessionOwnerIsMe={!session.user_id || session.user_id === user?.id}
+                      turn={activeTurn}
+                      onChanged={reloadQuiet}
+                    />
                   ) : (
                     <form onSubmit={handleSubmitAnswer} className="mt-5 space-y-4 border-t border-borderc pt-5">
                       {/* Microphone recorder */}
@@ -538,5 +504,13 @@ export default function InterviewDetailPage() {
         </div>
       ) : null}
     </AppShell>
+  );
+}
+
+export default function InterviewDetailPage() {
+  return (
+    <Suspense fallback={null}>
+      <InterviewDetailContent />
+    </Suspense>
   );
 }

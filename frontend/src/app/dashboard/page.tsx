@@ -10,6 +10,7 @@ import {
   AudioWaveform,
   BarChart3,
   Briefcase,
+  CalendarCheck,
   CheckCircle2,
   Clock,
   FileText,
@@ -148,9 +149,11 @@ export default function DashboardPage() {
 
   const readinessSteps = data
     ? [
+        { done: data.candidate.readiness_completed, label: "Readiness assessment", href: "/workspace/assessment" },
         { done: data.candidate.profile_completed, label: "Candidate profile", href: "/workspace/profile" },
         { done: data.candidate.has_resume, label: "Active resume", href: "/workspace/profile?tab=resumes" },
         { done: data.candidate.has_jd, label: "Analyzed JD", href: "/workspace/profile?tab=jd" },
+        { done: !!data.preparation_plan, label: "Preparation plan", href: "/workspace/plan" },
         { done: data.overview.completed_interviews > 0, label: "Completed interview", href: "/interviews" },
       ]
     : [];
@@ -214,6 +217,12 @@ export default function DashboardPage() {
                       Analyze JD
                     </Button>
                   </Link>
+                  <Link href="/workspace/plan">
+                    <Button pill variant="secondary">
+                      <CalendarCheck className="h-4 w-4" />
+                      Preparation Plan
+                    </Button>
+                  </Link>
                 </div>
               </div>
             </Card>
@@ -246,6 +255,75 @@ export default function DashboardPage() {
                 ))}
               </ul>
             </div>
+          </div>
+
+          {/* Readiness & preparation plan */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <Card className="p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-content-muted">Readiness profile</p>
+                  {data.readiness.completed ? (
+                    <p className="mt-1 text-sm text-content-primary">
+                      Diagnostic score{" "}
+                      <span className="font-mono font-semibold">{data.readiness.objective_quiz_score ?? "—"}%</span> · recommended
+                      difficulty <Badge tone="accent">{data.readiness.recommended_difficulty}</Badge>
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-sm text-content-secondary">Take the 5-minute assessment to personalize difficulty and your plan.</p>
+                  )}
+                </div>
+                <Link href="/workspace/assessment">
+                  <Button size="sm" variant="secondary">
+                    {data.readiness.completed ? "View profile" : "Start assessment"}
+                  </Button>
+                </Link>
+              </div>
+              {data.readiness.knowledge_gaps.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {data.readiness.knowledge_gaps.slice(0, 6).map((g) => (
+                    <Badge key={g} tone="warning">
+                      {g}
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </Card>
+            <Card className="p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-content-muted">Preparation plan</p>
+                  {data.preparation_plan ? (
+                    <>
+                      <p className="mt-1 truncate text-sm text-content-primary">{data.preparation_plan.title}</p>
+                      <div className="mt-2 flex items-center gap-2">
+                        <div className="h-1.5 w-40 rounded-full bg-surface-elevated">
+                          <div className="h-full rounded-full bg-[#286FEC]" style={{ width: `${data.preparation_plan.progress_pct}%` }} />
+                        </div>
+                        <span className="font-mono text-[11px] text-content-muted">
+                          {data.preparation_plan.completed_tasks}/{data.preparation_plan.total_tasks}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="mt-1 text-sm text-content-secondary">No active plan yet.</p>
+                  )}
+                </div>
+                <Link href="/workspace/plan">
+                  <Button size="sm" variant="secondary">
+                    {data.preparation_plan ? "Open plan" : "Create plan"}
+                  </Button>
+                </Link>
+              </div>
+              {data.preparation_plan?.next_task && (
+                <p className="mt-3 rounded-lg border border-borderc bg-surface-inset px-3 py-2 text-xs text-content-secondary">
+                  <span className="font-semibold text-content-primary">
+                    Next · Day {data.preparation_plan.next_task.day_number}: {data.preparation_plan.next_task.topic}
+                  </span>{" "}
+                  — {data.preparation_plan.next_task.objective}
+                </p>
+              )}
+            </Card>
           </div>
 
           {/* B. Separated Dimensions: Interview Answer Quality vs Speech Delivery */}

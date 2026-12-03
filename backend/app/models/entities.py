@@ -146,10 +146,15 @@ class CandidateProfile(Base):
     target_role: Mapped[str] = mapped_column(String(140), default="")
     experience_level: Mapped[str] = mapped_column(String(40), default="intermediate")
     years_experience: Mapped[float] = mapped_column(Float, default=0.0)
+    education: Mapped[str] = mapped_column(String(200), default="")
     location: Mapped[str] = mapped_column(String(120), default="")
     bio: Mapped[str] = mapped_column(Text, default="")
     skills: Mapped[list] = mapped_column(JSON, default=list)
     preferred_topics: Mapped[list] = mapped_column(JSON, default=list)
+    preferred_languages: Mapped[list] = mapped_column(JSON, default=list)
+    target_companies: Mapped[list] = mapped_column(JSON, default=list)
+    goals: Mapped[str] = mapped_column(Text, default="")
+    readiness_completed: Mapped[bool] = mapped_column(Boolean, default=False)
     github_url: Mapped[str] = mapped_column(String(255), default="")
     linkedin_url: Mapped[str] = mapped_column(String(255), default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
@@ -165,9 +170,30 @@ class ResumeDocument(Base):
     mime_type: Mapped[str] = mapped_column(String(120), default="application/octet-stream")
     extracted_text: Mapped[str] = mapped_column(Text, default="")
     parsed_skills: Mapped[list] = mapped_column(JSON, default=list)
+    parsed_projects: Mapped[list] = mapped_column(JSON, default=list)
+    parsed_experience: Mapped[list] = mapped_column(JSON, default=list)
+    parsed_education: Mapped[list] = mapped_column(JSON, default=list)
+    parsed_achievements: Mapped[list] = mapped_column(JSON, default=list)
     summary: Mapped[str] = mapped_column(Text, default="")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    claims = relationship("ResumeClaim", back_populates="resume", cascade="all, delete-orphan")
+
+
+class ResumeClaim(Base):
+    __tablename__ = "resume_claims"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    resume_id: Mapped[int] = mapped_column(ForeignKey("resume_documents.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    claim_type: Mapped[str] = mapped_column(String(40), default="project")  # project|experience|achievement|education
+    title: Mapped[str] = mapped_column(String(200), default="")
+    claim_text: Mapped[str] = mapped_column(Text)
+    technologies: Mapped[list] = mapped_column(JSON, default=list)
+    quantified_impact: Mapped[str] = mapped_column(String(255), default="")
+    practiced_count: Mapped[int] = mapped_column(Integer, default=0)
+    verified_explained: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    resume = relationship("ResumeDocument", back_populates="claims")
 
 
 class JobDescription(Base):
@@ -209,6 +235,12 @@ class InterviewSession(Base):
     target_role: Mapped[str] = mapped_column(String(140), default="Software Engineer")
     difficulty: Mapped[str] = mapped_column(String(30), default="intermediate")
     status: Mapped[str] = mapped_column(String(30), default="in_progress", index=True)
+    modes: Mapped[list] = mapped_column(JSON, default=list)  # [{"mode": "technical", "count": 3, "duration_minutes": 15}, ...]
+    interviewer_persona: Mapped[str] = mapped_column(String(60), default="structured_panel")
+    interview_language: Mapped[str] = mapped_column(String(40), default="English")
+    planned_duration_minutes: Mapped[int] = mapped_column(Integer, default=20)
+    rubric_version: Mapped[str] = mapped_column(String(40), default="v2.0")
+    prompt_version: Mapped[str] = mapped_column(String(40), default="v2.0")
     resume_id: Mapped[int | None] = mapped_column(ForeignKey("resume_documents.id"), nullable=True)
     job_description_id: Mapped[int | None] = mapped_column(ForeignKey("job_descriptions.id"), nullable=True)
     evaluation_mode: Mapped[str] = mapped_column(String(40), default="pending")
@@ -233,10 +265,12 @@ class InterviewTurn(Base):
     turn_index: Mapped[int] = mapped_column(Integer)
     is_followup: Mapped[bool] = mapped_column(Boolean, default=False)
     parent_turn_id: Mapped[int | None] = mapped_column(ForeignKey("interview_turns.id"), nullable=True)
+    interview_mode: Mapped[str] = mapped_column(String(40), default="technical")
     question_text: Mapped[str] = mapped_column(Text)
     topic: Mapped[str] = mapped_column(String(120), default="General")
     difficulty: Mapped[str] = mapped_column(String(30), default="intermediate")
     grounded_in: Mapped[str] = mapped_column(String(255), default="")
+    expected_concepts: Mapped[list] = mapped_column(JSON, default=list)
     answer_text: Mapped[str] = mapped_column(Text, default="")
     audio_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
     audio_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -247,17 +281,32 @@ class InterviewTurn(Base):
     wer: Mapped[float | None] = mapped_column(Float, nullable=True)
     cer: Mapped[float | None] = mapped_column(Float, nullable=True)
     speaking_rate_wpm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    speech_duration_s: Mapped[float | None] = mapped_column(Float, nullable=True)
+    silence_duration_s: Mapped[float | None] = mapped_column(Float, nullable=True)
     filler_count: Mapped[int] = mapped_column(Integer, default=0)
     filler_words: Mapped[dict] = mapped_column(JSON, default=dict)
+    repeated_phrases: Mapped[dict] = mapped_column(JSON, default=dict)
     avg_pause_s: Mapped[float | None] = mapped_column(Float, nullable=True)
     audio_quality_status: Mapped[str] = mapped_column(String(20), default="unknown")
     audio_analysis: Mapped[dict] = mapped_column(JSON, default=dict)
+    word_timestamps: Mapped[list] = mapped_column(JSON, default=list)
     technical_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     communication_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     overall_score: Mapped[float | None] = mapped_column(Float, nullable=True)
-    feedback: Mapped[str] = mapped_column(Text, default="")
+    rubric_scores: Mapped[dict] = mapped_column(JSON, default=dict)
+    correct_concepts: Mapped[list] = mapped_column(JSON, default=list)
     missing_concepts: Mapped[list] = mapped_column(JSON, default=list)
+    incorrect_statements: Mapped[list] = mapped_column(JSON, default=list)
+    explanation_gap: Mapped[str] = mapped_column(Text, default="")
+    transcript_evidence: Mapped[list] = mapped_column(JSON, default=list)
+    suggested_answer: Mapped[str] = mapped_column(Text, default="")
+    feedback: Mapped[str] = mapped_column(Text, default="")
+    prompt_version: Mapped[str] = mapped_column(String(40), default="v2.0")
+    model_identifier: Mapped[str] = mapped_column(String(80), default="")
     evaluation_mode: Mapped[str] = mapped_column(String(40), default="pending")
+    human_review_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    human_reviewer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    human_review_comment: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     session = relationship("InterviewSession", back_populates="turns")
@@ -286,3 +335,129 @@ class AppSetting(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class ReadinessAssessment(Base):
+    __tablename__ = "readiness_assessments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    status: Mapped[str] = mapped_column(String(30), default="in_progress")  # in_progress|completed
+    current_step: Mapped[int] = mapped_column(Integer, default=1)
+    responses: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ReadinessProfile(Base):
+    __tablename__ = "readiness_profiles"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True, index=True)
+    assessment_id: Mapped[int] = mapped_column(ForeignKey("readiness_assessments.id"), index=True)
+    self_reported_skills: Mapped[list] = mapped_column(JSON, default=list)
+    confidence_map: Mapped[dict] = mapped_column(JSON, default=dict)
+    objective_quiz_score: Mapped[float] = mapped_column(Float, default=0.0)
+    strongest_areas: Mapped[list] = mapped_column(JSON, default=list)
+    knowledge_gaps: Mapped[list] = mapped_column(JSON, default=list)
+    communication_strengths: Mapped[list] = mapped_column(JSON, default=list)
+    improvement_areas: Mapped[list] = mapped_column(JSON, default=list)
+    recommended_difficulty: Mapped[str] = mapped_column(String(30), default="intermediate")
+    suggested_modes: Mapped[list] = mapped_column(JSON, default=list)
+    recommended_topics: Mapped[list] = mapped_column(JSON, default=list)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
+class PreparationPlan(Base):
+    __tablename__ = "preparation_plans"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    goal_summary: Mapped[str] = mapped_column(Text, default="")
+    duration_days: Mapped[int] = mapped_column(Integer, default=7)
+    generated_from: Mapped[dict] = mapped_column(JSON, default=dict)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    tasks = relationship("PreparationTask", back_populates="plan", order_by="PreparationTask.day_number", cascade="all, delete-orphan")
+
+
+class PreparationTask(Base):
+    __tablename__ = "preparation_tasks"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("preparation_plans.id"), index=True)
+    day_number: Mapped[int] = mapped_column(Integer)
+    topic: Mapped[str] = mapped_column(String(120))
+    objective: Mapped[str] = mapped_column(Text)
+    recommended_questions: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(30), default="pending")  # pending|completed|skipped|needs_practice
+    due_date: Mapped[str] = mapped_column(String(30), default="")
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    plan = relationship("PreparationPlan", back_populates="tasks")
+
+
+class InterviewBookmark(Base):
+    __tablename__ = "interview_bookmarks"
+    __table_args__ = (UniqueConstraint("user_id", "turn_id", name="uq_user_turn_bookmark"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("interview_sessions.id"), index=True)
+    turn_id: Mapped[int] = mapped_column(ForeignKey("interview_turns.id"), index=True)
+    label: Mapped[str] = mapped_column(String(120), default="Key Answer")
+    needs_revision: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class InterviewNote(Base):
+    __tablename__ = "interview_notes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("interview_sessions.id"), index=True)
+    turn_id: Mapped[int] = mapped_column(ForeignKey("interview_turns.id"), index=True)
+    timestamp_s: Mapped[float] = mapped_column(Float, default=0.0)
+    note_text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class PromptVersion(Base):
+    __tablename__ = "prompt_versions"
+    __table_args__ = (UniqueConstraint("name", "version", name="uq_prompt_name_ver"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), index=True)  # question_generation | answer_evaluation | report_synthesis
+    version: Mapped[str] = mapped_column(String(40))
+    system_prompt: Mapped[str] = mapped_column(Text)
+    model_identifier: Mapped[str] = mapped_column(String(80), default="configured_groq_or_heuristic")
+    config: Mapped[dict] = mapped_column(JSON, default=dict)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class InterviewerQATest(Base):
+    __tablename__ = "interviewer_qa_tests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    prompt_version_id: Mapped[int | None] = mapped_column(ForeignKey("prompt_versions.id"), nullable=True, index=True)
+    test_name: Mapped[str] = mapped_column(String(160))
+    input_payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    generated_output: Mapped[dict] = mapped_column(JSON, default=dict)
+    checks: Mapped[dict] = mapped_column(JSON, default=dict)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False)
+    latency_ms: Mapped[float] = mapped_column(Float, default=0.0)
+    failure_reason: Mapped[str] = mapped_column(Text, default="")
+    executed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class BlindEvaluation(Base):
+    __tablename__ = "blind_evaluations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    experiment_id: Mapped[int] = mapped_column(ForeignKey("experiments.id"), index=True)
+    sample_id: Mapped[int] = mapped_column(ForeignKey("dataset_samples.id"), index=True)
+    reviewer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    preferred_choice: Mapped[str] = mapped_column(String(20))  # A|B|tie|neither
+    mapping: Mapped[dict] = mapped_column(JSON, default=dict)  # {"A": model_version_id, "B": model_version_id}
+    correctness_a: Mapped[int] = mapped_column(Integer, default=3)
+    correctness_b: Mapped[int] = mapped_column(Integer, default=3)
+    intelligibility_a: Mapped[int] = mapped_column(Integer, default=3)
+    intelligibility_b: Mapped[int] = mapped_column(Integer, default=3)
+    missing_words_note: Mapped[str] = mapped_column(Text, default="")
+    comment: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

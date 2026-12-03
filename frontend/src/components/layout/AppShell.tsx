@@ -7,6 +7,11 @@ import {
   Activity,
   AudioWaveform,
   BookOpen,
+  Bot,
+  CalendarCheck,
+  ClipboardCheck,
+  EyeOff,
+  FileSearch,
   FlaskConical,
   LayoutDashboard,
   LogOut,
@@ -18,6 +23,7 @@ import {
   Plus,
   ShieldCheck,
   Sun,
+  TrendingUp,
   UserCircle2,
   X,
 } from "lucide-react";
@@ -44,9 +50,13 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Candidate Workspace",
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/workspace/assessment", label: "Readiness Assessment", icon: ClipboardCheck },
+      { href: "/workspace/profile", label: "Profile, Resume & JD", icon: UserCircle2 },
+      { href: "/workspace/claims", label: "Resume Claims", icon: FileSearch },
       { href: "/interviews", label: "Mock Interviews", icon: Mic },
-      { href: "/workspace/profile", label: "Profile & Resume", icon: UserCircle2 },
       { href: "/workspace/question-bank", label: "Question Bank", icon: BookOpen },
+      { href: "/workspace/plan", label: "Preparation Plan", icon: CalendarCheck },
+      { href: "/workspace/progress", label: "My Progress", icon: TrendingUp },
     ],
   },
   {
@@ -54,23 +64,41 @@ const NAV_GROUPS: NavGroup[] = [
     items: [{ href: "/speech-lab", label: "Speech & Audio QA", icon: AudioWaveform }],
   },
   {
-    title: "Evaluation & Admin",
+    title: "ML Evaluation Lab",
     items: [
-      { href: "/ml-lab", label: "ML Evaluation Lab", icon: FlaskConical, roles: ["reviewer", "admin"] },
-      { href: "/admin", label: "Reports & Admin", icon: ShieldCheck, roles: ["reviewer", "admin"] },
+      { href: "/ml-lab", label: "Models & Experiments", icon: FlaskConical, roles: ["reviewer", "admin"] },
+      { href: "/ml-lab/blind-eval", label: "Blind A/B Review", icon: EyeOff, roles: ["reviewer", "admin"] },
+      { href: "/ml-lab/interviewer-qa", label: "Interviewer QA", icon: Bot, roles: ["reviewer", "admin"] },
     ],
+  },
+  {
+    title: "Reports & Administration",
+    items: [{ href: "/admin", label: "Reports & Admin", icon: ShieldCheck, roles: ["reviewer", "admin"] }],
   },
 ];
 
 const ROUTE_TITLES: Record<string, string> = {
   "/dashboard": "Candidate Dashboard",
+  "/workspace/assessment": "Readiness Assessment",
+  "/workspace/claims": "Resume Claim Verification",
+  "/workspace/plan": "Preparation Plan",
+  "/workspace/progress": "Progress & Comparison",
   "/interviews": "Mock Interviews",
   "/workspace/profile": "Profile, Resume & Job Descriptions",
   "/workspace/question-bank": "Question Bank",
   "/speech-lab": "Speech Intelligence & Audio QA",
+  "/ml-lab/blind-eval": "Blind Human Evaluation",
+  "/ml-lab/interviewer-qa": "AI Interviewer QA & Prompt Versions",
   "/ml-lab": "ML Evaluation Lab",
   "/admin": "Reports, QA & Administration",
 };
+
+const ALL_HREFS = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href));
+
+/** Longest nav href that matches the current path, so nested routes highlight only their own item. */
+function activeHref(pathname: string): string | undefined {
+  return ALL_HREFS.filter((h) => pathname === h || pathname.startsWith(`${h}/`)).sort((a, b) => b.length - a.length)[0];
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
@@ -160,8 +188,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <div className="space-y-1">
                     {visibleItems.map((item) => {
                       const Icon = item.icon;
-                      const active =
-                        pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
+                      const active = activeHref(pathname) === item.href;
                       return (
                         <Link
                           key={item.href}

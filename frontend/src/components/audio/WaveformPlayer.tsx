@@ -1,12 +1,27 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Pause, Play, Volume2 } from "lucide-react";
 import { apiFetchBlob } from "@/lib/api/client";
 import type { AnnotationItem } from "@/lib/api/types";
 import { cn, formatDuration } from "@/lib/utils";
 
+export interface WaveformMarker {
+  t: number;
+  end?: number;
+  kind: "note" | "pause" | "filler" | "issue";
+  label: string;
+}
+
+export interface WaveformPlayerHandle {
+  seek: (seconds: number, autoplay?: boolean) => void;
+  currentTime: () => number;
+}
+
 interface WaveformPlayerProps {
+  markers?: WaveformMarker[];
+  onTimeChange?: (seconds: number) => void;
+  showSpeedControl?: boolean;
   audioApiPath: string;
   peaks: number[];
   durationS: number;
@@ -15,14 +30,20 @@ interface WaveformPlayerProps {
   title?: string;
 }
 
-export function WaveformPlayer({
-  audioApiPath,
-  peaks,
-  durationS,
-  segments = [],
-  annotations = [],
-  title,
-}: WaveformPlayerProps) {
+export const WaveformPlayer = forwardRef<WaveformPlayerHandle, WaveformPlayerProps>(function WaveformPlayer(
+  {
+    audioApiPath,
+    peaks,
+    durationS,
+    segments = [],
+    annotations = [],
+    title,
+    markers = [],
+    onTimeChange,
+    showSpeedControl = false,
+  },
+  ref
+) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [loadingAudio, setLoadingAudio] = useState(false);
@@ -30,6 +51,26 @@ export function WaveformPlayer({
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [effectiveDur, setEffectiveDur] = useState(durationS || 0);
+  const [rate, setRate] = useState(1);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      seek: (seconds: number, autoplay = true) => {
+        const el = audioRef.current;
+        if (!el) return;
+        el.currentTime = Math.max(0, seconds);
+        setCurrentTime(el.currentTime);
+        if (autoplay) el.play().catch(() => {});
+      },
+      currentTime: () => audioRef.current?.currentTime ?? 0,
+    }),
+    []
+  );
+
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.playbackRate = rate;
+  }, [rate, blobUrl]);
 
   useEffect(() => {
     let active = true;
@@ -89,7 +130,10 @@ export function WaveformPlayer({
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onEnded={() => setPlaying(false)}
-          onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+          onTimeUpdate={(e) => {
+            setCurrentTime(e.currentTarget.currentTime);
+            onTimeChange?.(e.currentTarget.currentTime);
+          }}
           onLoadedMetadata={(e) => {
             if (Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0) {
               setEffectiveDur(e.currentTarget.duration);
@@ -116,7 +160,21 @@ export function WaveformPlayer({
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 text-[11px] text-content-muted">
+        <div className="flex items-center gap-2 text-[11px] text-content-muted">
+          {showSpeedControl && (
+            <select
+              aria-label="Playback speed"
+              value={rate}
+              onChange={(e) => setRate(Number(e.target.value))}
+              className="h-7 rounded-lg border border-borderc bg-surface-card px-1.5 text-[11px] text-content-primary"
+            >
+              {[0.5, 0.75, 1, 1.25, 1.5, 2].map((r) => (
+                <option key={r} value={r}>
+                  {r}×
+                </option>
+              ))}
+            </select>
+          )}
           <Volume2 className="h-3.5 w-3.5" />
           {loadingAudio ? "Loading audio..." : audioError ? audioError : "Click waveform to seek"}
         </div>
@@ -146,6 +204,36 @@ export function WaveformPlayer({
             />
           );
         })}
+        {effectiveDur > 0 &&
+          markers.map((m, i) => {
+            const left = Math.min(100, (m.t / effectiveDur) * 100);
+            const width = m.end != null ? Math.max(0.6, ((m.end - m.t) / effectiveDur) * 100) : 0;
+            return (
+              <button
+                key={i}
+                type="button"
+                title={`${m.label} @ ${formatDuration(m.t)}`}
+                aria-label={`${m.label} at ${formatDuration(m.t)}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const el = audioRef.current;
+                  if (el) {
+                    el.currentTime = m.t;
+                    setCurrentTime(m.t);
+                  }
+                }}
+                className={cn(
+                  "absolute top-0 h-full",
+                  width > 0 ? "opacity-30 hover:opacity-50" : "w-[3px] -translate-x-1/2 rounded-full",
+                  m.kind === "note" && "bg-violet-500",
+                  m.kind === "pause" && "bg-slate-400",
+                  m.kind === "filler" && "bg-amber-500",
+                  m.kind === "issue" && "bg-rose-500"
+                )}
+                style={{ left: `${left}%`, width: width > 0 ? `${width}%` : undefined }}
+              />
+            );
+          })}
       </div>
 
       {/* VAD timeline strip */}
@@ -179,4 +267,4 @@ export function WaveformPlayer({
       )}
     </div>
   );
-}
+});

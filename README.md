@@ -1,78 +1,146 @@
-# VoxPrep AI — Full-Stack Interview Intelligence & Speech Evaluation Platform
+# VoxPrep AI
 
-Full-stack application with a **Next.js + React + TypeScript + Tailwind CSS** frontend (`frontend/`) and a **FastAPI + SQLAlchemy + Alembic** backend (`backend/`). See `docs/CHECKLIST.md` for verified feature status.
+AI mock-interview, speech-intelligence and model-evaluation platform.
 
-## Environment & secrets (`.env`, `frontend/.env.local`)
-All backend secrets and runtime configuration live in `.env` at the project root (ignored by git via `.gitignore`).
-The backend automatically loads `.env` on startup (via `python-dotenv`, without overriding existing environment variables).
+VoxPrep AI does three things:
 
-If `.env` does not exist yet:
-```bash
-cp .env.example .env
-# Set SECRET_KEY to a long random string:
-python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+1. **Interview intelligence.** It runs adaptive mock interviews across eight modes and grades every answer against a rubric. Each grade cites quotes from the candidate's transcript and lists which expected concepts were or were not found.
+2. **Speech intelligence.** It measures delivery (pace, pauses, fillers, audio quality) separately from answer content, and computes WER/CER only against human-verified reference transcripts.
+3. **ML evaluation lab.** It benchmarks two distinct ASR engines (faster-whisper and Vosk), runs blind human A/B reviews and regression tests, and checks the AI interviewer itself.
+
+Verified feature status: [`docs/CHECKLIST.md`](docs/CHECKLIST.md). Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). API: [`docs/API.md`](docs/API.md). Database: [`docs/DATABASE.md`](docs/DATABASE.md).
+
+---
+
+## Main features
+
+| Area | What it does |
+|---|---|
+| Readiness assessment | Wizard with saved progress and a review step. Self-ratings are stored separately from the objectively scored diagnostic, and "calibration gaps" (high confidence, missed question) are flagged. |
+| Preparation planner | 3–14 day plan built from the readiness profile, resume, JD gaps and weak interview topics. Tasks can be completed, skipped, flagged "needs practice", rescheduled or annotated. The page prompts regeneration when new evaluated answers exist. |
+| Interview builder | Combine modes (technical, project deep dive, DSA, HR, system design, resume-based, stress, rapid fire) with per-mode question counts and minutes, plus persona, language, JD, resume and specific resume claims. Everything is persisted and used by the question engine. |
+| Evidence-based evaluation | 8 rubric dimensions (0–10), correct/missing/incorrect concepts, transcript evidence, explanation gap, suggested answer and follow-up. Groq output is validated with Pydantic and malformed responses are rejected. "Missing" concepts are re-checked against the actual answer. Prompt version, model id and timestamp are stored, and human reviews are shown separately from AI scores. |
+| Replay studio | Waveform playback with speed control, a clickable transcript (seek to sentence), filler, long-pause and audio-issue markers, timestamped notes, bookmarks, "mark for revision", and other attempts at the same question. |
+| Progress & comparison | Trends (technical vs delivery, topics, WPM/fillers, activity), weakness recurrence, interview-vs-interview comparison by rubric dimension (warns when rubric versions differ), and first-vs-latest attempts per question. |
+| Resume claims | Parsed projects, experience, education and achievements; extracted claims can be edited, tracked as "explained", and selected for a project deep dive. |
+| Speech & audio QA | Dataset manager (SHA-256 duplicate and corrupt-file detection, CSV export, versioning), VAD timeline, RMS/peak/SNR/ZCR/spectral metrics, annotations with reviewer approval and Cohen's kappa. |
+| ML evaluation lab | Model registry, A/B ASR experiments on frozen dataset versions, WER/CER/latency/failure rates, paired-bootstrap regression testing (no verdict under 5 paired samples), blind A/B human review with a server-side hidden mapping, interviewer QA with prompt-version comparison. |
+| Admin | Analytics, user and role management, QA assignments, audit logs, settings. |
+
+## Architecture (short)
+
+```
+Next.js 15 (App Router, React 19, TS, Tailwind, Recharts)
+        │  typed API client (timeouts, 401 handling)
+        ▼
+FastAPI ── routers: auth/core · workspace · interviews · ml_lab · admin
+   │        services: interview engine · evaluator · groq · audio analysis · speech adapters · metrics · assessment/plan
+   ├── SQLAlchemy 2 + Alembic ── PostgreSQL (SQLite for local dev/tests)
+   ├── Groq (LLM only: questions, evaluation, JD analysis, reports)
+   └── ASR adapters: faster-whisper · Vosk · mock (tests only)
 ```
 
-Frontend API base URL lives in `frontend/.env.local` (copied from `frontend/.env.example`):
+## Tech stack
+
+Next.js 15, React 19, TypeScript, Tailwind CSS, Recharts, lucide-react · FastAPI, Pydantic v2, SQLAlchemy 2, Alembic, PostgreSQL 16 · Groq API · faster-whisper, Vosk · librosa, NumPy, SoundFile, JiWER · pytest, Vitest.
+
+## Prerequisites
+
+- Python 3.11+ (tested with 3.12) and Node.js 20+
+- Optional: Docker (for Postgres via Compose), a Groq API key, faster-whisper or Vosk models
+
+## Installation & running
+
+### 1. Environment
+
 ```bash
-cp frontend/.env.example frontend/.env.local
+cp .env.example .env                      # backend secrets/config (git-ignored)
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"   # paste into SECRET_KEY
+cp frontend/.env.example frontend/.env.local                    # NEXT_PUBLIC_API_URL
 ```
 
-## Quick start (local, SQLite, no Docker)
+### 2. Backend (http://localhost:8000, Swagger at /docs)
 
-### 1. Start the Backend (`http://localhost:8000`)
 ```bash
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-alembic upgrade head
+alembic upgrade head                      # create / migrate the database
 python -m uvicorn app.main:app --reload
 ```
-Optional — create an admin user (run from `backend/`):
-```bash
-python ../scripts/seed_admin.py admin@example.com 'StrongPass123'
-```
 
-### Local Development Demo Accounts (Dev-Only)
-When `APP_ENV=development`, `ENABLE_DEMO_AUTH=1`, and `DEMO_USER_PASSWORD` are set in `.env`, backend startup (and `python ../scripts/seed_demo.py`) idempotently seeds three local demo accounts with hashed passwords:
+Create an admin: `python ../scripts/seed_admin.py admin@example.com 'StrongPass123'` (run from `backend/`).
 
-| Role | Email | Default Dev Password | Landing Route |
-| --- | --- | --- | --- |
-| Candidate | `candidate@voxprep.local` | `DEMO_USER_PASSWORD` in `.env` (`VoxPrepDev!2026` locally) | `/dashboard` |
-| Reviewer | `reviewer@voxprep.local` | `DEMO_USER_PASSWORD` in `.env` (`VoxPrepDev!2026` locally) | `/admin` |
-| Admin | `admin@voxprep.local` | `DEMO_USER_PASSWORD` in `.env` (`VoxPrepDev!2026` locally) | `/admin` |
+### 3. Frontend (http://localhost:3000)
 
-On the `/login` page in `npm run dev` (`NODE_ENV=development`), a collapsible **Local Demo Accounts** panel lets you pre-fill credentials without auto-submitting. In production (`APP_ENV=production` / `next build`), demo seeding and `/api/auth/demo-accounts` are disabled (`404`) and the UI panel is excluded from the production bundle.
-
-### 2. Start the Frontend (`http://localhost:3000`)
-In a second terminal:
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Open `http://localhost:3000` in your browser (Swagger API docs are at `http://localhost:8000/docs`).
 
-## Tests & Verification
+### Docker Compose (PostgreSQL + backend + frontend)
+
 ```bash
-# Backend tests (Pytest)
-cd backend && .venv/bin/python -m pytest -q
+docker compose up --build                 # runs `alembic upgrade head` before starting the API
+```
 
-# Frontend typecheck, unit tests & production build
+## Database setup & migrations
+
+- Local default: `DATABASE_URL=sqlite:///./voxprep.db`
+- PostgreSQL: `DATABASE_URL=postgresql+psycopg2://voxprep:voxprep@localhost:5432/voxprep`
+
+```bash
+cd backend
+alembic upgrade head                          # apply migrations
+alembic revision --autogenerate -m "message"  # after changing app/models/entities.py
+alembic downgrade -1                          # roll back one revision
+```
+
+## Environment configuration
+
+| Variable | Purpose |
+|---|---|
+| `SECRET_KEY` | JWT signing key (required, long random string) |
+| `DATABASE_URL` | SQLAlchemy URL |
+| `TOKEN_MINUTES` | Access-token lifetime (default 60; "remember me" = 7 days) |
+| `STORAGE_DIR`, `MAX_UPLOAD_MB` | Upload storage path and size cap |
+| `GROQ_API_KEY`, `GROQ_MODEL` | **Both** are required to enable Groq. Without them the app uses a transparent deterministic fallback, labelled in the UI |
+| `ALLOW_MOCK_ASR` | `1` only for tests/demo; the mock provider is not a real model |
+| `RATE_LIMIT_ENABLED`, `AUTH_MAX_FAILED_LOGINS`, `AUTH_MAX_REGISTRATIONS_PER_HOUR` | In-process auth rate limiting |
+| `APP_ENV`, `ENABLE_DEMO_AUTH`, `DEMO_USER_PASSWORD` | Dev-only demo accounts (disabled in production) |
+| `HF_HOME` | Optional cache location for downloaded Whisper models |
+
+## External API & model requirements
+
+- **Groq** (optional): set `GROQ_API_KEY` and `GROQ_MODEL` to a model listed at console.groq.com. Groq is used only for LLM work and is never presented as a speech engine.
+- **faster-whisper** (optional): `pip install faster-whisper`, then register a model in the ML Lab with provider `faster_whisper` and config `{"model_size": "tiny.en"}` (or `base`, `small`…). The model downloads on first use.
+- **Vosk** (optional, a genuinely different Kaldi-based engine): `pip install vosk`, download a model (e.g. `vosk-model-small-en-us-0.15` from alphacephei.com/vosk/models), and register provider `vosk` with config `{"model_path": "/abs/path/to/model"}`.
+- Interview answers using ASR pick up the registered, enabled model version for that provider (baseline first).
+
+## Demo accounts (development only)
+
+With `APP_ENV=development`, `ENABLE_DEMO_AUTH=1` and `DEMO_USER_PASSWORD` set, startup seeds `candidate@voxprep.local`, `reviewer@voxprep.local` and `admin@voxprep.local` (password = `DEMO_USER_PASSWORD`). The login page shows a "Local Demo Accounts" panel in `npm run dev` only. Seeding and the endpoint are disabled when `APP_ENV=production`.
+
+## Running tests
+
+```bash
+cd backend && .venv/bin/python -m pytest -q          # 48 tests: API, security, audio, metrics, Groq (mocked HTTP)
 cd frontend && npx tsc --noEmit && npm test && npm run build
 ```
 
-## Real ASR (optional)
-```bash
-pip install faster-whisper vosk
-```
-Register models as admin (`POST /api/models` or via **ML Evaluation Lab** in the UI): `faster_whisper` (`{"model_size":"base"}`) or `vosk` (`{"model_path":"/path/to/vosk-model"}`). `mock` provider requires `ALLOW_MOCK_ASR=1` and is for tests/demo only.
+Tests use SQLite, mocked Groq HTTP transport and the labelled `mock` ASR provider. Real-engine runs (faster-whisper and Vosk on spoken clips) were run manually; results are in `docs/CHECKLIST.md`.
 
-## Groq LLM (optional)
-Set `GROQ_API_KEY` and `GROQ_MODEL` in `.env` (pick a supported model from console.groq.com). Without them, `/api/interview/questions` returns `503`, while interview evaluation and JD analysis fall back transparently to deterministic heuristic/question-bank mode.
+## Known limitations
 
-## Docker Compose (PostgreSQL + Backend + Frontend)
-```bash
-# Ensure .env exists with a strong SECRET_KEY
-docker compose up --build
-```
+- ASR runs synchronously inside the request (no job queue yet). Long recordings block the request.
+- Word timestamps in the replay are **approximate** (spread across VAD speech segments) because the adapters return plain text. The UI says so.
+- Language detection and code-switching analysis are not implemented. Interruption/overlap detection does not apply to single-speaker recordings.
+- Without Groq, evaluation is a deterministic keyword/rubric heuristic. Its "consistency" is trivially 100%, so the QA suite is only meaningful with a live LLM.
+- TTS model comparison, coding workspace with sandboxed execution, company packs, account self-deletion and retention enforcement are not implemented. STAR evaluation is partial: HR answers are checked for Situation/Task/Action/Result concepts, with no dedicated STAR scorecard (see checklist).
+- Rate limiting is per-process memory; use Redis for multi-instance deployments.
+- Live Groq integration is unit-tested with mocked HTTP only.
+
+## Future improvements
+
+Background job queue (RQ/Celery) for ASR and analysis; ASR word-level timestamps (faster-whisper `word_timestamps=True`); TTS comparison; sandboxed code-execution service; company preparation packs; GDPR-style export/delete; Redis-backed rate limiting; Playwright UI tests.
