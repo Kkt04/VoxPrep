@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:16
+    environment: {POSTGRES_USER: voxprep, POSTGRES_PASSWORD: voxprep, POSTGRES_DB: voxprep}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U voxprep"], interval: 5s, retries: 10}
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://voxprep:voxprep@db:5432/voxprep
+    depends_on: {db: {condition: service_healthy}}
+    ports: ["8000:8000"]
+    volumes: ["./storage:/app/storage"]
+volumes: {pgdata: {}}
