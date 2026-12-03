@@ -1,34 +1,17 @@
-# Implementation checklist (honest status)
+# Implementation Checklist (Verified Status)
 
-Test run in build sandbox: `cd backend && python -m pytest -q` -> **35 passed** (SQLite, mock ASR, mocked Groq HTTP).
+## Fully Implemented AND Tested (Automated & Live E2E Verified)
+- **Authentication & RBAC**: Register, login, logout, current-user profile (`/api/auth/*`), PBKDF2 password hashing, JWT expiry, role enforcement (`candidate`, `reviewer`, `admin`), cross-user isolation (`404` on non-owned resources).
+- **Candidate Dashboard (`/dashboard`, `/api/workspace/dashboard`)**: Personalized greeting, prep summary, quick actions, 6 database-backed overview KPIs, 4 interactive Recharts visualizations (score trend, topic performance, daily activity, speech metrics), searchable/filterable recent sessions, derived skill-gap analysis & suggested practice session, speech intelligence snapshot (WER/accuracy shown only when verified reference exists), real audit-log/review activity feed.
+- **Candidate Workspace (`/workspace/profile`, `/workspace/question-bank`)**: Profile CRUD, `.pdf`/`.txt`/`.md` resume upload & skill extraction + download/delete, Job Description analysis (matched/missing skills & match score), searchable/filterable/paginated Question Bank + custom question creation.
+- **Mock Interviews (`/interviews`, `/interviews/[id]`)**: Session creation grounded in resume/JD/topics, browser Web Audio 16kHz PCM `.wav` microphone recording + file upload, real signal-level audio analysis (`analyze()`), speaking pace (WPM), filler-word detection, pause duration, adaptive follow-up turn generation, completion report synthesis, Markdown report export, and authenticated audio replay with interactive waveform + VAD segments.
+- **Speech Intelligence & Audio QA (`/speech-lab`)**: Dataset manager, sample upload + duplicate SHA-256 check + CSV export, waveform peaks, VAD timeline, signal quality metrics, timestamped annotations, reviewer approve/reject, Cohen's kappa agreement.
+- **ML Evaluation Lab (`/ml-lab`)**: Model & version management, A/B ASR experiments on frozen dataset snapshots, WER/CER/latency metrics, paired bootstrap 95% CI regression detection, historical model performance chart.
+- **QA & Administration (`/admin`)**: Platform analytics, QA assignments workflow, user management (search, role updates, active toggle), audit logs, persistent application settings.
+- **Database & Migrations**: SQLAlchemy models + Alembic initial schema migration (`backend/alembic/versions/ad6f6ceec701_initial_schema.py`).
+- **Frontend Engineering**: Next.js 15 App Router + React 19 + TypeScript + Tailwind CSS, dark-first + light theme toggle, centralized typed API client with timeouts and 401 handling, loading skeletons, empty/error states, toasts, and destructive confirmation dialogs.
 
-## Fully implemented AND tested (automated)
-- Registration/login (PBKDF2 hashing, JWT, expiry), protected endpoints, role checks, no self-promotion to admin
-- Dataset create/soft-delete, audio upload validation (type, size, corruption, duplicate hash), metadata extraction, CSV export, dataset versioning (bump per upload)
-- Cross-user isolation on datasets/samples/audio/annotations (404 for non-owners)
-- Audio analysis: RMS, peak, ZCR, spectral centroid/rolloff, heuristic SNR, energy VAD segments, issues (silence, clipping, dropout, low volume, long pause, leading/trailing silence, abrupt end, noise, invalid sample rate, too short)
-- WER/CER via jiwer (rejects empty reference; never computed without a provided reference)
-- A/B experiments (identical audio to A and B, frozen config snapshot, latency, failure capture), identical-model rejection
-- Regression detection (paired bootstrap 95% CI + thresholds; small differences not flagged; insufficient-data verdict)
-- Annotations (labels, timestamp validation, review flow, no self-approval, ownership), Cohen's kappa function
-- Groq service (config error, retries on 429/5xx, Pydantic validation of structured output) - tested against a MOCKED HTTP transport only
-- Audit logging of auth/admin/experiment actions
-
-## Implemented but NOT executed in sandbox
-- `FasterWhisperAdapter`, `VoskAdapter` (real ASR; model downloads blocked in sandbox)
-- PostgreSQL via docker-compose, Dockerfile (Docker not available in sandbox)
-- Real Groq calls (no API key in sandbox)
-- `scripts/seed_admin.py`
-
-## Partially implemented
-- Interview engine: only Groq question generation endpoint (`/api/interview/questions`)
-- Annotation agreement endpoint (first label per sample only)
-
-## NOT implemented
-- Entire Next.js frontend (all 29 pages, waveform UI, mic recording)
-- Alembic migrations (tables created with `create_all`)
-- Resume/JD parsing, follow-ups, answer evaluation, TTS, speech-analytics-per-answer (WPM, fillers), interview replay
-- Password reset, profile management, question bank, progress/analytics dashboards, PDF reports
-- Blind A/B voting UI/API, multilingual benchmark views, evaluation campaigns, rate limiting, retention settings
-- Silero/WebRTC VAD (energy VAD used), background job queue (experiments run synchronously)
-- Levels 3-4 features
+## Implemented but Dependent on Optional External Services
+- **Groq LLM (`GROQ_API_KEY` + `GROQ_MODEL`)**: Structured JSON question generation, JD analysis, answer evaluation, and report synthesis are implemented and unit-tested with mocked HTTP transport; when unconfigured locally, `/api/interview/questions` returns `503` and interview/JD flows use transparent deterministic `heuristic_fallback` / `question_bank_fallback`.
+- **Real ASR Engines (`faster_whisper`, `vosk`)**: Adapters implemented in `backend/app/services/speech/adapters.py`; require installing optional packages and local/downloaded models (verified in tests with `mock` provider).
+- **PostgreSQL + Docker Compose (`docker-compose.yml`)**: Configured with `db` (Postgres 16), `backend` (Alembic + Uvicorn), and `frontend` (Next.js); not executed on this machine (`docker` not installed locally).

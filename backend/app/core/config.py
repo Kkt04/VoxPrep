@@ -29,6 +29,7 @@ class Settings:
     groq_base_url: str = field(default_factory=lambda: os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"))
     # Mock ASR is for tests/demo only and is always labelled "mock" in results.
     allow_mock_asr: bool = field(default_factory=lambda: os.getenv("ALLOW_MOCK_ASR", "0") == "1")
+    cors_origins: str = field(default_factory=lambda: os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"))
 
 
 def get_settings() -> Settings:

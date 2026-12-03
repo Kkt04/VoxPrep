@@ -1,9 +1,9 @@
 import csv, hashlib, io, os, re, uuid
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 import soundfile as sf
@@ -15,6 +15,7 @@ from app.core.security import create_token, hash_password, verify_password
 from app.models.entities import (Annotation, Dataset, DatasetSample, Experiment, ExperimentResult, ModelRecord,
                                  ModelVersion, RegressionReport, User, AuditLog)
 from app.services.audio.analysis import AudioError, analyze
+from app.services.audio.speech_analytics import analyze_speech, compute_waveform_peaks
 from app.services.evaluation.metrics import cer, cohens_kappa, compare_runs, wer
 from app.services.llm.groq_service import GroqService, LLMUnavailable
 from app.services.speech.adapters import get_adapter
@@ -66,6 +67,12 @@ def me(user: User = Depends(current_user)):
     return {"id": user.id, "email": user.email, "name": user.name, "role": user.role}
 
 
+@router.post("/auth/logout")
+def logout(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    audit(db, user.id, "logout", f"user:{user.id}")
+    return {"logged_out": True}
+
+
 class RoleIn(BaseModel):
     role: str
 
@@ -84,9 +91,21 @@ def set_role(user_id: int, body: RoleIn, db: Session = Depends(get_db), admin: U
 
 
 @router.get("/admin/audit-logs")
-def audit_logs(db: Session = Depends(get_db), admin: User = Depends(require_roles("admin"))):
-    rows = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(200)).all()
-    return [{"id": r.id, "user_id": r.user_id, "action": r.action, "resource": r.resource, "at": r.created_at.isoformat()} for r in rows]
+def audit_logs(
+    action: str | None = None,
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_roles("admin")),
+):
+    stmt = select(AuditLog)
+    if action:
+        stmt = stmt.where(AuditLog.action == action)
+    rows = db.scalars(stmt.order_by(AuditLog.id.desc()).offset(offset).limit(limit)).all()
+    return [
+        {"id": r.id, "user_id": r.user_id, "action": r.action, "resource": r.resource, "detail": r.detail, "at": r.created_at.isoformat()}
+        for r in rows
+    ]
 
 
 # ---------- datasets ----------
@@ -210,6 +229,109 @@ def sample_analysis(sample_id: int, db: Session = Depends(get_db), user: User = 
 def sample_audio(sample_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     s = _sample_for(db, user, sample_id)
     return FileResponse(s.path, filename=s.filename)
+
+
+@router.get("/samples/{sample_id}/waveform")
+def sample_waveform(sample_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    s = _sample_for(db, user, sample_id)
+    try:
+        analysis = analyze(s.path)
+        peaks = compute_waveform_peaks(s.path)
+    except AudioError as e:
+        raise HTTPException(422, str(e))
+    speech = analyze_speech(s.path, s.reference_text or "")
+    return {
+        "sample": _sample_dict(s) | {"reference_text": s.reference_text},
+        "peaks": peaks,
+        "analysis": analysis,
+        "speech": {
+            "speaking_rate_wpm": speech["speaking_rate_wpm"],
+            "filler_count": speech["filler_count"],
+            "avg_pause_s": speech["avg_pause_s"],
+            "audio_quality_status": speech["audio_quality_status"],
+        },
+    }
+
+
+@router.post("/speech/transcribe")
+async def transcribe_speech(
+    sample_id: int | None = Form(None),
+    provider: str = Form("faster_whisper"),
+    language: str = Form(""),
+    reference_text: str = Form(""),
+    file: UploadFile | None = File(None),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    """Transcribe a dataset sample or uploaded audio using a configured ASR provider and compute speech analytics."""
+    settings = get_settings()
+    cleanup_path = None
+    audio_path = None
+    ref_text = reference_text.strip() or None
+
+    if sample_id is not None:
+        s = _sample_for(db, user, sample_id)
+        audio_path = s.path
+        if not ref_text:
+            ref_text = s.reference_text
+        if not language:
+            language = s.language
+    elif file is not None and file.filename:
+        ext = os.path.splitext(file.filename)[1].lower()
+        if ext not in ALLOWED_EXT:
+            raise HTTPException(415, f"Unsupported file type '{ext}'. Allowed: wav, flac, mp3")
+        raw = await file.read(settings.max_upload_mb * 1024 * 1024 + 1)
+        if len(raw) > settings.max_upload_mb * 1024 * 1024:
+            raise HTTPException(413, f"File exceeds {settings.max_upload_mb} MB")
+        folder = os.path.join(settings.storage_dir, "tmp")
+        os.makedirs(folder, exist_ok=True)
+        cleanup_path = os.path.join(folder, f"{uuid.uuid4().hex}{ext}")
+        with open(cleanup_path, "wb") as f:
+            f.write(raw)
+        audio_path = cleanup_path
+    else:
+        raise HTTPException(422, "Provide either sample_id or an audio file")
+
+    try:
+        adapter = get_adapter(provider, {})
+        res = adapter.transcribe(audio_path, language or None)
+    except PermissionError as e:
+        if cleanup_path and os.path.isfile(cleanup_path):
+            os.remove(cleanup_path)
+        raise HTTPException(403, str(e))
+    except ValueError as e:
+        if cleanup_path and os.path.isfile(cleanup_path):
+            os.remove(cleanup_path)
+        raise HTTPException(422, str(e))
+    except Exception as e:
+        if cleanup_path and os.path.isfile(cleanup_path):
+            os.remove(cleanup_path)
+        raise HTTPException(503, f"ASR provider '{provider}' unavailable: {e}")
+
+    speech = analyze_speech(audio_path, res.text)
+    wer_val = round(wer(ref_text, res.text), 4) if ref_text else None
+    cer_val = round(cer(ref_text, res.text), 4) if ref_text else None
+    if cleanup_path and os.path.isfile(cleanup_path):
+        os.remove(cleanup_path)
+
+    return {
+        "provider": provider,
+        "transcript": res.text,
+        "language": res.language,
+        "latency_ms": res.latency_ms,
+        "reference_text": ref_text,
+        "wer": wer_val,
+        "cer": cer_val,
+        "speech_analytics": {
+            "word_count": speech["word_count"],
+            "speaking_rate_wpm": speech["speaking_rate_wpm"],
+            "filler_count": speech["filler_count"],
+            "filler_breakdown": speech["filler_breakdown"],
+            "pause_count": speech["pause_count"],
+            "avg_pause_s": speech["avg_pause_s"],
+            "audio_quality_status": speech["audio_quality_status"],
+        },
+    }
 
 
 # ---------- models ----------
@@ -460,3 +582,144 @@ def interview_questions(body: QuestionsIn, user: User = Depends(current_user)):
         return GroqService().generate_questions(body.resume_summary, body.jd_summary, body.n, body.difficulty).model_dump()
     except LLMUnavailable as e:
         raise HTTPException(503, str(e))
+
+
+# ---------- ML Lab & QA List Endpoints ----------
+@router.get("/experiments")
+def list_experiments(
+    status: str | None = None,
+    dataset_id: int | None = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("reviewer", "admin")),
+):
+    stmt = select(Experiment)
+    if user.role != "admin":
+        stmt = stmt.where(Experiment.owner_id == user.id)
+    if status:
+        stmt = stmt.where(Experiment.status == status)
+    if dataset_id:
+        stmt = stmt.where(Experiment.dataset_id == dataset_id)
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    rows = db.scalars(stmt.order_by(Experiment.created_at.desc()).offset((page - 1) * page_size).limit(page_size)).all()
+    ds_map = {d.id: d.name for d in db.scalars(select(Dataset)).all()}
+    items = []
+    for e in rows:
+        res_rows = db.scalars(select(ExperimentResult).where(ExperimentResult.experiment_id == e.id)).all()
+        by = {}
+        for r in res_rows:
+            by.setdefault(r.model_version_id, []).append(r)
+        items.append({
+            "id": e.id,
+            "dataset_id": e.dataset_id,
+            "dataset_name": ds_map.get(e.dataset_id, f"Dataset #{e.dataset_id}"),
+            "dataset_version": e.dataset_version,
+            "model_a_version_id": e.model_a_version_id,
+            "model_b_version_id": e.model_b_version_id,
+            "status": e.status,
+            "config": e.config,
+            "summary": {str(k): _agg(v) for k, v in by.items()},
+            "created_at": e.created_at.isoformat(),
+        })
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
+
+
+@router.get("/regression")
+def list_regression_reports(
+    dataset_id: int | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("reviewer", "admin")),
+):
+    stmt = select(RegressionReport)
+    if dataset_id:
+        stmt = stmt.where(RegressionReport.dataset_id == dataset_id)
+    rows = db.scalars(stmt.order_by(RegressionReport.created_at.desc()).limit(100)).all()
+    return [
+        {
+            "id": r.id,
+            "dataset_id": r.dataset_id,
+            "baseline_version_id": r.baseline_version_id,
+            "candidate_version_id": r.candidate_version_id,
+            "metrics": r.metrics,
+            "is_regression": r.is_regression,
+            "created_by": r.created_by,
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in rows
+    ]
+
+
+@router.get("/models/performance")
+def model_performance_history(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("reviewer", "admin")),
+):
+    models = {m.id: m for m in db.scalars(select(ModelRecord)).all()}
+    versions = {v.id: v for v in db.scalars(select(ModelVersion)).all()}
+    rows = db.scalars(select(ExperimentResult).order_by(ExperimentResult.id.asc())).all()
+    grouped: dict[int, list[ExperimentResult]] = {}
+    for r in rows:
+        grouped.setdefault(r.model_version_id, []).append(r)
+    out = []
+    for vid, items in grouped.items():
+        v = versions.get(vid)
+        m = models.get(v.model_id) if v else None
+        agg = _agg(items)
+        out.append({
+            "model_version_id": vid,
+            "model_name": m.name if m else f"Model #{vid}",
+            "provider": m.provider if m else "",
+            "version": v.version if v else "",
+            "is_baseline": v.is_baseline if v else False,
+            **agg,
+        })
+    return out
+
+
+@router.get("/annotations")
+def list_all_annotations(
+    status: str | None = None,
+    label: str | None = None,
+    sample_id: int | None = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=30, ge=1, le=100),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    stmt = select(Annotation)
+    if user.role == "candidate":
+        stmt = stmt.where(Annotation.author_id == user.id)
+    if status:
+        stmt = stmt.where(Annotation.status == status)
+    if label:
+        stmt = stmt.where(Annotation.label == label)
+    if sample_id:
+        stmt = stmt.where(Annotation.sample_id == sample_id)
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    rows = db.scalars(stmt.order_by(Annotation.created_at.desc()).offset((page - 1) * page_size).limit(page_size)).all()
+    users_map = {u.id: u.name for u in db.scalars(select(User)).all()}
+    samples_map = {s.id: s for s in db.scalars(select(DatasetSample)).all()}
+    return {
+        "items": [
+            {
+                "id": a.id,
+                "sample_id": a.sample_id,
+                "sample_filename": samples_map[a.sample_id].filename if a.sample_id in samples_map else f"Sample #{a.sample_id}",
+                "dataset_id": samples_map[a.sample_id].dataset_id if a.sample_id in samples_map else None,
+                "author_id": a.author_id,
+                "author_name": users_map.get(a.author_id, f"User #{a.author_id}"),
+                "label": a.label,
+                "start_s": a.start_s,
+                "end_s": a.end_s,
+                "comment": a.comment,
+                "status": a.status,
+                "reviewed_by": a.reviewed_by,
+                "created_at": a.created_at.isoformat(),
+            }
+            for a in rows
+        ],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }

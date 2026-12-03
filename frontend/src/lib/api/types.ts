@@ -1,0 +1,315 @@
+export type UserRole = "candidate" | "reviewer" | "admin";
+
+export interface AuthUser {
+  id: number;
+  email: string;
+  name: string;
+  role: UserRole;
+}
+
+export interface LoginResponse {
+  access_token: string;
+  token_type: string;
+  role: UserRole;
+}
+
+export interface CandidateProfile {
+  user_id: number;
+  name: string;
+  email: string;
+  headline: string;
+  target_role: string;
+  experience_level: "entry" | "intermediate" | "senior" | "staff";
+  years_experience: number;
+  location: string;
+  bio: string;
+  skills: string[];
+  preferred_topics: string[];
+  github_url: string;
+  linkedin_url: string;
+  updated_at: string | null;
+}
+
+export interface ResumeDocument {
+  id: number;
+  filename: string;
+  file_size: number;
+  mime_type: string;
+  parsed_skills: string[];
+  summary: string;
+  extracted_text: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface JobDescription {
+  id: number;
+  title: string;
+  company: string;
+  raw_text: string;
+  extracted_skills: string[];
+  key_requirements: string[];
+  matched_skills: string[];
+  missing_skills: string[];
+  match_score: number | null;
+  analysis_summary: string;
+  analysis_mode: string;
+  created_at: string;
+}
+
+export interface QuestionBankItem {
+  id: number;
+  topic: string;
+  difficulty: "easy" | "intermediate" | "hard";
+  category: "technical" | "behavioral" | "system_design" | "communication";
+  question_text: string;
+  expected_points: string[];
+  tags: string[];
+  source: string;
+}
+
+export interface DashboardData {
+  candidate: {
+    id: number;
+    name: string;
+    email: string;
+    role: UserRole;
+    target_role: string;
+    headline: string;
+    profile_completed: boolean;
+    has_resume: boolean;
+    has_jd: boolean;
+    active_resume_name: string | null;
+    latest_jd_title: string | null;
+  };
+  overview: {
+    total_interviews: number;
+    completed_interviews: number;
+    total_practice_hours: number;
+    avg_overall_score: number | null;
+    avg_technical_score: number | null;
+    avg_communication_score: number | null;
+    questions_answered: number;
+    improvement_vs_previous: number | null;
+  };
+  trends: {
+    score_trend: Array<{
+      session_id: number;
+      date: string;
+      label: string;
+      overall_score: number;
+      technical_score: number;
+      communication_score: number;
+    }>;
+    topic_performance: Array<{
+      topic: string;
+      avg_score: number;
+      attempts: number;
+    }>;
+    activity_over_time: Array<{
+      date: string;
+      interviews: number;
+      questions: number;
+    }>;
+    speech_trends: Array<{
+      session_id: number;
+      date: string;
+      label: string;
+      avg_wpm: number | null;
+      filler_count: number;
+      avg_pause_s: number | null;
+    }>;
+  };
+  recent_sessions: InterviewSessionSummary[];
+  skill_gaps: {
+    strongest_skills: Array<{ topic: string; avg_score: number; attempts: number }>;
+    weakest_skills: Array<{ topic: string; avg_score: number; attempts: number }>;
+    frequent_missing_concepts: Array<{ concept: string; count: number }>;
+    jd_missing_skills: string[];
+    recommended_topics: string[];
+    recommended_questions: Array<{ id: number; topic: string; difficulty: string; question: string }>;
+    suggested_next_session: {
+      target_role: string;
+      focus_topic: string;
+      difficulty: string;
+      reason: string;
+    } | null;
+  };
+  speech_snapshot: {
+    avg_speaking_rate_wpm: number | null;
+    total_filler_words: number;
+    avg_pause_s: number | null;
+    audio_quality_status: string;
+    transcription_accuracy_pct: number | null;
+    avg_wer: number | null;
+    has_verified_reference: boolean;
+  };
+  recent_activity: Array<{
+    id: number;
+    action: string;
+    label: string;
+    resource: string;
+    detail: string;
+    at: string;
+  }>;
+}
+
+export interface InterviewSessionSummary {
+  id: number;
+  title: string;
+  target_role: string;
+  difficulty: string;
+  status: string;
+  started_at: string;
+  completed_at: string | null;
+  duration_s: number;
+  overall_score: number | null;
+  technical_score: number | null;
+  communication_score: number | null;
+  has_recording: boolean;
+  question_count: number;
+  answered_count?: number;
+  evaluation_mode?: string;
+  report_summary?: string;
+  strengths?: string[];
+  improvements?: string[];
+  recommended_topics?: string[];
+  skill_scores?: Record<string, number>;
+}
+
+export interface AudioAnalysisResult {
+  metrics: {
+    duration_s: number;
+    sample_rate: number;
+    channels: number;
+    rms_dbfs: number;
+    peak: number;
+    zero_crossing_rate: number;
+    spectral_centroid_hz: number;
+    spectral_rolloff_hz: number;
+    snr_db_heuristic: number | null;
+    speech_duration_s: number;
+    speech_ratio: number;
+    vad_threshold_db: number;
+    vad_type: string;
+  };
+  segments: Array<{ kind: "speech" | "silence"; start_s: number; end_s: number }>;
+  issues: Array<{ type: string; severity: string; start_s: number; end_s: number; description: string }>;
+  note: string;
+}
+
+export interface InterviewTurn {
+  id: number;
+  session_id: number;
+  turn_index: number;
+  is_followup: boolean;
+  parent_turn_id: number | null;
+  question_text: string;
+  topic: string;
+  difficulty: string;
+  grounded_in: string;
+  answer_text: string;
+  has_audio: boolean;
+  audio_filename: string | null;
+  audio_duration_s: number | null;
+  transcript_text: string;
+  reference_transcript: string | null;
+  asr_provider: string;
+  wer: number | null;
+  cer: number | null;
+  speaking_rate_wpm: number | null;
+  filler_count: number;
+  filler_words: Record<string, number>;
+  avg_pause_s: number | null;
+  audio_quality_status: string;
+  audio_analysis: AudioAnalysisResult | Record<string, never>;
+  waveform_peaks: number[];
+  technical_score: number | null;
+  communication_score: number | null;
+  overall_score: number | null;
+  feedback: string;
+  missing_concepts: string[];
+  evaluation_mode: string;
+  created_at: string;
+  answered_at: string | null;
+}
+
+export interface InterviewSessionDetail extends InterviewSessionSummary {
+  turns: InterviewTurn[];
+}
+
+export interface DatasetItem {
+  id: number;
+  name: string;
+  version: number;
+}
+
+export interface DatasetSampleItem {
+  id: number;
+  filename: string;
+  duration_s: number;
+  sample_rate: number;
+  channels: number;
+  file_size: number;
+  language: string;
+  condition: string;
+  has_reference: boolean;
+}
+
+export interface AnnotationItem {
+  id: number;
+  sample_id: number;
+  sample_filename?: string;
+  dataset_id?: number | null;
+  author_id: number;
+  author_name?: string;
+  label: string;
+  start_s: number;
+  end_s: number;
+  comment: string;
+  status: "pending" | "approved" | "rejected";
+  created_at?: string;
+}
+
+export interface ModelRecordItem {
+  id: number;
+  name: string;
+  provider: string;
+  versions: Array<{
+    id: number;
+    version: string;
+    is_baseline: boolean;
+    enabled: boolean;
+  }>;
+}
+
+export interface ExperimentItem {
+  id: number;
+  dataset_id: number;
+  dataset_name: string;
+  dataset_version: number;
+  model_a_version_id: number;
+  model_b_version_id: number | null;
+  status: string;
+  config: Record<string, unknown>;
+  summary: Record<
+    string,
+    { n: number; failures: number; mean_wer: number | null; mean_cer: number | null; mean_latency_ms: number }
+  >;
+  created_at: string;
+}
+
+export interface QAAssignmentItem {
+  id: number;
+  title: string;
+  dataset_id: number;
+  dataset_name: string;
+  assignee_id: number;
+  assignee_name: string;
+  assignee_email: string;
+  status: "open" | "in_review" | "completed";
+  priority: "low" | "medium" | "high";
+  due_date: string | null;
+  notes: string;
+  created_at: string;
+}

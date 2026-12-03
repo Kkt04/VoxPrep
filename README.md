@@ -1,68 +1,67 @@
-# VoxPrep AI — Phase 1: Speech/ML Evaluation Core (backend)
+# VoxPrep AI — Full-Stack Interview Intelligence & Speech Evaluation Platform
 
-Honest scope: this repository contains the **tested backend core** of VoxPrep AI (FastAPI + SQLAlchemy). The Next.js frontend and
-the interview engine beyond question generation are **not built yet** — see `docs/CHECKLIST.md`.
+Full-stack application with a **Next.js + React + TypeScript + Tailwind CSS** frontend (`frontend/`) and a **FastAPI + SQLAlchemy + Alembic** backend (`backend/`). See `docs/CHECKLIST.md` for verified feature status.
 
-## What works
-Auth + roles, dataset manager, audio quality analysis, WER/CER, A/B ASR experiments, regression detection with bootstrap CIs,
-annotations + review + Cohen's kappa, Groq question generation (structured/validated), audit logs.
-
-## Environment & secrets (`.env`)
-All secrets and runtime settings live in `.env` at the project root (ignored by git via `.gitignore`).
+## Environment & secrets (`.env`, `frontend/.env.local`)
+All backend secrets and runtime configuration live in `.env` at the project root (ignored by git via `.gitignore`).
 The backend automatically loads `.env` on startup (via `python-dotenv`, without overriding existing environment variables).
 
 If `.env` does not exist yet:
 ```bash
 cp .env.example .env
-# Set SECRET_KEY to a long random string, e.g.:
+# Set SECRET_KEY to a long random string:
 python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-Key variables in `.env`:
-- `SECRET_KEY` (required): signing key for JWT auth tokens.
-- `DATABASE_URL`: defaults to `sqlite:///./voxprep.db` for local runs (switch to `postgresql+psycopg2://...` for local Postgres; Docker Compose overrides this automatically).
-- `GROQ_API_KEY`, `GROQ_MODEL`: optional Groq credentials and model name for `/api/interview/questions`.
-- `TOKEN_MINUTES`, `STORAGE_DIR`, `MAX_UPLOAD_MB`, `ALLOW_MOCK_ASR`: optional runtime settings.
+Frontend API base URL lives in `frontend/.env.local` (copied from `frontend/.env.example`):
+```bash
+cp frontend/.env.example frontend/.env.local
+```
 
 ## Quick start (local, SQLite, no Docker)
+
+### 1. Start the Backend (`http://localhost:8000`)
 ```bash
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload          # http://localhost:8000/docs
+alembic upgrade head
+uvicorn app.main:app --reload
 ```
-Create an admin (run from `backend/` so it uses the same `.env` and `./voxprep.db`):
+Optional — create an admin user (run from `backend/`):
 ```bash
-python ../scripts/seed_admin.py you@example.com 'StrongPass123'
+python ../scripts/seed_admin.py admin@example.com 'StrongPass123'
 ```
 
-## Tests
+### 2. Start the Frontend (`http://localhost:3000`)
+In a second terminal:
 ```bash
-cd backend && python -m pytest -q
+cd frontend
+npm install
+npm run dev
+```
+Open `http://localhost:3000` in your browser (Swagger API docs are at `http://localhost:8000/docs`).
+
+## Tests & Verification
+```bash
+# Backend tests (Pytest)
+cd backend && .venv/bin/python -m pytest -q
+
+# Frontend typecheck, unit tests & production build
+cd frontend && npx tsc --noEmit && npm test && npm run build
 ```
 
-## Real ASR (two independent engines)
+## Real ASR (optional)
 ```bash
 pip install faster-whisper vosk
 ```
-Register as admin (`POST /api/models`): provider `faster_whisper` (config `{"model_size":"base"}`) and provider `vosk`
-(config `{"model_path":"/path/to/vosk-model"}`; download a model from the Vosk site). Create versions, then
-`POST /api/experiments` and `/run`. WER/CER are only computed for samples that have a human-verified `reference_text`.
-`mock` provider needs `ALLOW_MOCK_ASR=1` in `.env` and is for tests only.
+Register models as admin (`POST /api/models` or via **ML Evaluation Lab** in the UI): `faster_whisper` (`{"model_size":"base"}`) or `vosk` (`{"model_path":"/path/to/vosk-model"}`). `mock` provider requires `ALLOW_MOCK_ASR=1` and is for tests/demo only.
 
-## Groq
-Set `GROQ_API_KEY` and `GROQ_MODEL` in `.env` (choose a currently supported model from console.groq.com docs). Without them the API returns 503 with a clear message.
+## Groq LLM (optional)
+Set `GROQ_API_KEY` and `GROQ_MODEL` in `.env` (pick a supported model from console.groq.com). Without them, `/api/interview/questions` returns `503`, while interview evaluation and JD analysis fall back transparently to deterministic heuristic/question-bank mode.
 
-## Docker (not verified in build sandbox)
+## Docker Compose (PostgreSQL + Backend + Frontend)
 ```bash
 # Ensure .env exists with a strong SECRET_KEY
 docker compose up --build
 ```
-
-## Key endpoints
-`/api/auth/*`, `/api/datasets`, `/api/datasets/{id}/samples`, `/api/samples/{id}/analysis`, `/api/models`,
-`/api/experiments`, `/api/experiments/{id}/run|results`, `/api/regression`, `/api/annotations`, `/api/interview/questions`. Interactive docs at `/docs`.
-
-## Known limitations
-Energy-based VAD and heuristic SNR (indicators, not ground truth); experiments run synchronously; no migrations yet.
-# VoxPrep
