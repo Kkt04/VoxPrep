@@ -14,7 +14,6 @@ const PUBLIC_LINKS = [
   { href: "/#how", label: "How it works" },
   { href: "/#modes", label: "Modes" },
   { href: "/#features", label: "Platform" },
-  { href: "/pricing", label: "Plans" },
   { href: "/about", label: "About" },
 ];
 

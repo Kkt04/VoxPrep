@@ -1,150 +1,354 @@
 # VoxPrep AI
 
-AI mock-interview, speech-intelligence and model-evaluation platform.
+**AI mock interviews, speech intelligence, and speech-model evaluation in one platform.**
 
-> **Architecture migration in progress.** The application backend is moving from Python/SQLAlchemy (`backend/`) to TypeScript + Drizzle ORM + PostgreSQL (`server/`), with Python kept as a stateless AI/speech service (`ai-service/`).
-> - **Done and tested:** schema, migrations, auth and admin.
-> - **In progress:** porting the remaining routers.
->
-> Until the port is complete, `backend/` still runs the full app. See [`docs/MIGRATION_DRIZZLE.md`](docs/MIGRATION_DRIZZLE.md).
+VoxPrep AI lets a candidate practise interviews out loud and get feedback they can trust. Each spoken answer is transcribed, scored on an 8-dimension rubric with quotes from what the candidate actually said, and kept separate from *how* they said it (pace, pauses, filler words, audio quality). The same platform also lets engineers benchmark speech-recognition (ASR) models, run blind human reviews, and test the AI interviewer itself.
 
-## Architecture
+> **Guiding rule: honest numbers, or no numbers.** VoxPrep never shows a metric it cannot back up. Feedback quotes are verified against the transcript, self-ratings are kept apart from measured skill, and transcription accuracy (WER) is computed only against a human-verified reference.
 
-```
-Next.js 15 frontend (React, TS, Tailwind, Recharts, WaveSurfer.js, Lucide)       :3000
-        │  REST + Bearer JWT   (NEXT_PUBLIC_API_URL)
-        ▼
-TypeScript API: server/  (Node 22, Express 5, Zod, Drizzle ORM)                  :4000
-   │  owns ALL persistence: auth, profiles, assessments, resumes/JDs, interviews,
-   │  evaluations, plans, dashboard, model registry, datasets, experiments, admin
-   ├── PostgreSQL 17  ← Drizzle schema (server/src/db/schema) + Drizzle Kit migrations
-   └── X-Service-Token ──►  Python AI service: ai-service/  (FastAPI, stateless) :8000
-                              audio analysis (librosa/NumPy/SoundFile), VAD, speech analytics,
-                              ASR (faster-whisper, Vosk), WER/CER (JiWER), bootstrap stats,
-                              resume parsing, Groq LLM (questions, evaluation, JD, reports)
-```
+---
 
-The Python service has **no database and no ORM**. The TypeScript backend sends it only the data a computation needs and stores the results through Drizzle. Contract: [`docs/AI_SERVICE_CONTRACT.md`](docs/AI_SERVICE_CONTRACT.md).
+## Contents
 
-## Prerequisites
+1. [Project status](#project-status)
+2. [What you can do with it](#what-you-can-do-with-it)
+3. [How it works](#how-it-works)
+4. [Design decisions, explained](#design-decisions-explained)
+5. [Tech stack](#tech-stack)
+6. [Repository layout](#repository-layout)
+7. [Getting started](#getting-started)
+8. [Configuration](#configuration)
+9. [Database: PostgreSQL + Drizzle](#database-postgresql--drizzle)
+10. [Testing](#testing)
+11. [Optional engines: Groq, faster-whisper, Vosk](#optional-engines-groq-faster-whisper-vosk)
+12. [Known limitations](#known-limitations)
+13. [Roadmap](#roadmap)
+14. [Further documentation](#further-documentation)
 
-- Node.js 22+ and npm
-- Python 3.11+ (tested with 3.12)
-- PostgreSQL 16/17. Pick one:
-  - **No install:** `cd server && npm run db:local` starts a real PostgreSQL 17 from the `embedded-postgres` npm package (data in `server/.pgdata`, port 5433).
-  - **Homebrew:** `brew install postgresql@17 && brew services start postgresql@17`
-  - **Docker:** `docker compose up db`
+---
 
-## 1. Configure environment
+## Project status
 
-```bash
-cp .env.example .env                                   # root .env, read by server/, ai-service/ and docker compose
-python3 -c "import secrets; print(secrets.token_urlsafe(48))"   # → SECRET_KEY
-python3 -c "import secrets; print(secrets.token_urlsafe(32))"   # → AI_SERVICE_TOKEN (shared by server + ai-service)
-cp frontend/.env.example frontend/.env.local           # NEXT_PUBLIC_API_URL=http://127.0.0.1:4000
-```
+The backend is being migrated, and both versions are in this repository:
 
-| Variable | Used by | Purpose |
+| Part | Folder | Status |
 |---|---|---|
-| `DATABASE_URL` | server | `postgresql://user:password@host:port/db` (credentials only here, never in frontend code) |
-| `SECRET_KEY`, `TOKEN_MINUTES` | server | JWT signing / lifetime |
-| `PORT`, `CORS_ORIGINS`, `STORAGE_DIR`, `MAX_UPLOAD_MB` | server | API port, allowed origins, upload storage |
-| `PYTHON_AI_SERVICE_URL`, `AI_SERVICE_TOKEN` | server, ai-service | Service-to-service URL and shared secret |
-| `GROQ_API_KEY`, `GROQ_MODEL` | ai-service | Both required for Groq. Without them the app uses a labelled heuristic fallback |
-| `ALLOW_MOCK_ASR` | ai-service, server | `1` only for tests/demo |
-| `APP_ENV`, `ENABLE_DEMO_AUTH`, `DEMO_USER_PASSWORD` | server | Dev-only demo accounts |
-| `RATE_LIMIT_ENABLED`, `AUTH_MAX_FAILED_LOGINS`, `AUTH_MAX_REGISTRATIONS_PER_HOUR` | server | Auth rate limiting |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | docker compose | Database container |
+| Web app | `frontend/` | Next.js 15, light and dark themes. Fully working |
+| **New** application API | `server/` | TypeScript + Express + **Drizzle ORM + PostgreSQL**. All 88 endpoints ported; 86 integration tests pass against a real PostgreSQL. **Not yet connected to the frontend end to end** |
+| **New** AI/speech service | `ai-service/` | Stateless Python FastAPI (audio, ASR, metrics, LLM). 71 tests pass |
+| Legacy API | `backend/` | Original Python FastAPI + SQLAlchemy + SQLite. **The frontend currently talks to this one**; 48 tests pass |
 
-## 2. Database: Drizzle ORM + Drizzle Kit
+The app you run today uses the legacy backend. The new stack is ready to be switched on after an end-to-end verification pass (see [Getting started → Option B](#option-b--new-architecture-postgresql--drizzle)). Migration notes: [`docs/MIGRATION_DRIZZLE.md`](docs/MIGRATION_DRIZZLE.md).
 
-Schema (single source of truth): `server/src/db/schema/` (`auth.ts`, `candidate.ts`, `interviews.ts`, `mlLab.ts`, `relations.ts`). Config: `server/drizzle.config.ts`. Migrations: `server/drizzle/`. Details: [`docs/DATABASE.md`](docs/DATABASE.md).
+---
 
-```bash
-cd server
-npm install
+## What you can do with it
 
-npm run db:local                 # (optional) start local PostgreSQL 17 on :5433. Leave it running in its own terminal
+### As a candidate
 
-npm run db:migrate               # apply reviewed migrations in server/drizzle/ to DATABASE_URL
-npm run db:seed                  # idempotent seed: question bank, prompt versions, settings, dev demo users
-npm run db:seed -- admin you@example.com 'StrongPass123'   # create/promote an admin
+| Feature | What it does |
+|---|---|
+| **Readiness assessment** | A 5-minute wizard (with saved progress and review) covering role, experience, self-rated confidence, and a scored technical diagnostic. Self-ratings and quiz results are stored separately, and "calibration gaps" (rated yourself 4/5 but missed the question) are flagged. |
+| **Resume & job description** | Upload a PDF/TXT/MD resume. Skills, projects, experience and specific **claims** ("cut API latency by 40%") are extracted. Paste a job description to see matched and missing skills. |
+| **Custom interview builder** | Combine any of **8 modes** (technical, project deep dive, DSA, system design, behavioral, resume-based, stress, rapid fire) with per-mode question counts and minutes, plus persona, language, resume, JD and chosen resume claims. |
+| **Voice answers** | Record in the browser (16 kHz WAV) or upload audio. Answers are transcribed, analysed and scored. **Adaptive follow-ups** probe whatever the answer missed. |
+| **Evidence-based feedback** | 8 rubric scores (0–10), covered / missing / incorrect concepts, verbatim transcript evidence, an explanation of the gap, and a suggested stronger answer. |
+| **Replay studio** | WaveSurfer.js waveform with speed control, click-a-sentence-to-seek transcript, filler/pause/audio-issue markers, timestamped notes, bookmarks, and "mark for revision". |
+| **Preparation plan** | A 3–14 day plan built from the assessment, resume, JD gaps and weak interview topics. Tasks can be completed, skipped, flagged or rescheduled, and the plan offers to regenerate as new results arrive. |
+| **Progress & comparison** | Trends (content vs delivery, topics, pace and fillers), weakness recurrence, interview-vs-interview comparison per rubric dimension, and first-vs-latest attempts at the same question. |
 
-npm run db:generate -- --name add_something   # after editing src/db/schema/*.ts: generate a new SQL migration
-                                              # → REVIEW the generated file in server/drizzle/ before applying
-npm run db:migrate                            # apply it
-npm run db:studio                             # Drizzle Studio (browse/edit data)
-npm run db:push                               # DEV ONLY: sync schema without a migration file. Never use in production
+### As a reviewer or ML engineer
+
+| Feature | What it does |
+|---|---|
+| **Dataset manager** | Upload audio with human-verified reference transcripts. Includes SHA-256 duplicate detection, corrupt-file rejection, dataset versioning and CSV export. |
+| **ASR benchmarking** | Run two genuinely different engines (faster-whisper and Vosk) on the same frozen dataset version and compare WER, CER, latency and failures. |
+| **Regression testing** | Compare a candidate model with a baseline using a paired bootstrap 95% confidence interval. With fewer than 5 paired samples it returns "insufficient data" instead of a verdict. |
+| **Blind A/B review** | Reviewers rate two anonymised transcripts. Which model produced which stays hidden on the server until they submit. |
+| **Interviewer QA** | Tests the AI interviewer with 11 automatic checks: duplicate questions, invented candidate skills, unsupported feedback, false "missing concept" claims, context retention, consistency across repeat runs, and more. Prompt versions can be compared side by side. |
+| **Human review & admin** | Reviewers score answers next to the AI score. Admins manage users and roles, QA assignments, settings and audit logs. |
+
+---
+
+## How it works
+
+### Architecture (target)
+
+```mermaid
+flowchart LR
+  B["Browser<br/>Next.js 15 frontend"] -- "REST + Bearer JWT" --> S["server/<br/>TypeScript API<br/>Express · Zod · Drizzle"]
+  S -- "SQL (Drizzle ORM)" --> P[("PostgreSQL")]
+  S -- "HTTP + X-Service-Token" --> A["ai-service/<br/>Python FastAPI<br/>(stateless)"]
+  A -- "optional" --> G["Groq LLM API"]
+  A --> E["faster-whisper · Vosk<br/>librosa · WebRTC VAD · JiWER"]
 ```
 
-**Import existing data from the old SQLite database** (one-off, single transaction, preserves IDs and copies stored files):
+- **`server/` owns all data.** Accounts, interviews, scores, plans and datasets live in PostgreSQL. The schema is defined once, in TypeScript, with Drizzle.
+- **`ai-service/` only computes.** It has no database and no user accounts. The server sends it exactly what a job needs (audio bytes, a transcript, the active prompt text, question-bank rows) and stores the structured result it returns.
+- **The services authenticate to each other** with a shared secret header (`X-Service-Token`). If the secret is missing, the AI service refuses every request rather than running open.
 
-```bash
-npm run db:import-sqlite -- ../backend/voxprep.db           # dry run: prints row counts, writes nothing
-npm run db:import-sqlite -- ../backend/voxprep.db --apply   # import into an empty, migrated database
+### What happens when you answer a question
+
+1. **Upload:** the browser sends your recording (or typed answer) to `POST /api/interviews/:id/turns/:turnId/answer`. The server checks file type and size and stores the audio under `STORAGE_DIR`.
+2. **Transcribe:** if you chose an ASR engine, the server looks up that engine's *registered* model configuration (the same one the ML Lab benchmarks) and asks the AI service to transcribe.
+3. **Analyse delivery:** the AI service computes signal metrics (loudness, SNR, clipping), voice-activity segments, pauses, words per minute, filler words and repeated phrases.
+4. **Measure accuracy (only if possible):** WER/CER are computed **only** when you supplied a human-verified reference transcript.
+5. **Evaluate content:** the server resolves the active prompt version and the question's expected concepts, and the AI service grades the answer. With Groq configured, the LLM returns JSON that is validated against a strict schema; otherwise a deterministic rubric is used and labelled as such. Either way, two guards run:
+   - any "missing" concept that actually appears in the answer is removed
+   - any quoted "evidence" that is not verbatim in the transcript is dropped
+6. **Store and follow up:** the server saves everything in one database transaction and, if concepts were missed, adds an adaptive follow-up question.
+
+---
+
+## Design decisions, explained
+
+| Decision | Why |
+|---|---|
+| **Content and delivery are scored separately** | A correct answer can be mumbled, and a fluent answer can be wrong. One blended score would hide which skill to work on. |
+| **Feedback must quote the transcript** | LLMs can invent. Verifying every quote and every "missing concept" against the real answer keeps the feedback grounded. |
+| **WER only against human-verified references** | Using one model's output as ground truth for another creates circular, meaningless accuracy numbers. |
+| **Self-assessment kept apart from measured skill** | Confidence is useful context, but it is not evidence. The readiness profile shows both side by side and flags mismatches. |
+| **No verdict without enough data** | Regression tests refuse to declare a winner from fewer than 5 paired samples, and use confidence intervals instead of single averages. |
+| **Drizzle as the single source of truth** | One typed schema, reviewed SQL migrations, and type-safe queries. No second ORM competes in the Python service. |
+| **Stateless AI service** | Heavy audio and ML work can scale or move to a GPU box independently, and it never needs database credentials. |
+| **Revocable sessions** | JWTs carry a `token_version`. Logging out, changing a role or deactivating a user bumps it, so old tokens stop working server-side. |
+| **Design tokens for both themes** | Every colour is a CSS variable with a light and a dark value, contrast-checked (text ≥ 4.5:1, control edges ≥ 3:1). Components never hard-code colours, which is what fixed the earlier "invisible button" problems. |
+
+---
+
+## Tech stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Recharts, WaveSurfer.js, Lucide icons |
+| Application API | Node.js 22, TypeScript, Express 5, Zod, JWT, Multer |
+| Database | PostgreSQL 17, **Drizzle ORM**, Drizzle Kit migrations |
+| AI / speech service | Python 3.12, FastAPI, faster-whisper, Vosk, librosa, NumPy, SoundFile, JiWER, WebRTC VAD, pypdf |
+| LLM | Groq API (optional; JSON output validated with Pydantic) |
+| Testing | Vitest + Supertest (real PostgreSQL via `embedded-postgres`), pytest |
+| Deployment | Docker Compose (PostgreSQL, AI service, API, frontend) |
+
+---
+
+## Repository layout
+
+```
+voxprep-ai/
+├── frontend/                 Next.js web app
+│   └── src/
+│       ├── app/              pages: landing, auth, dashboard, workspace/*, interviews, speech-lab, ml-lab/*, admin
+│       ├── components/       ui/ (design system), landing/, interviews/, audio/, layout/, providers/
+│       └── lib/api/          typed API client (one function per endpoint)
+├── server/                   NEW TypeScript API (Drizzle + PostgreSQL)
+│   ├── src/db/schema/        Drizzle schema: auth, candidate, interviews, mlLab, relations
+│   ├── drizzle/              generated + reviewed SQL migrations
+│   ├── src/routes/           auth, workspace, interviews, mlLab, admin
+│   ├── src/services/         AI-service client, readiness scoring, plan builder, dashboard, ML-lab logic
+│   ├── scripts/              local PostgreSQL launcher, SQLite → PostgreSQL importer
+│   └── tests/                integration tests (real PostgreSQL) + AI-service test double
+├── ai-service/               NEW stateless Python AI/speech service
+│   ├── app/api/              /v1 endpoints: audio, asr, metrics, text, llm, qa
+│   └── app/services/         audio analysis, ASR adapters, evaluator, Groq client
+├── backend/                  LEGACY Python API (SQLAlchemy + Alembic + SQLite), current frontend target
+├── docs/                     architecture, database, AI-service contract, migration notes
+└── docker-compose.yml
 ```
 
-**Rollback:** Drizzle migrations are forward-only. Take a `pg_dump` before migrating production, and revert with a new migration (or a restore). Never edit an applied migration.
+---
 
-## 3. Run all services locally (4 terminals)
+## Getting started
+
+### Prerequisites
+
+- **Node.js 22+** and npm
+- **Python 3.11+** (tested on 3.12)
+- **PostgreSQL** for the new stack. No install is needed: `npm run db:local` starts a real PostgreSQL 17 from npm. Homebrew or Docker work too.
+
+### 1. Configure environment
 
 ```bash
-# Terminal 1: PostgreSQL (skip if you use Homebrew/Docker Postgres)
-cd server && npm run db:local
+cp .env.example .env                              # shared config for server/, ai-service/ and docker compose
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"   # paste into SECRET_KEY
+python3 -c "import secrets; print(secrets.token_urlsafe(32))"   # paste into AI_SERVICE_TOKEN
+cp frontend/.env.example frontend/.env.local      # sets NEXT_PUBLIC_API_URL
+```
 
-# Terminal 2: Python AI service  → http://127.0.0.1:8000  (internal; not called by the browser)
+`.env` and `frontend/.env.local` are git-ignored. Never commit real keys.
+
+### Option A: run the app as it works today (legacy backend)
+
+```bash
+# Terminal 1: legacy API on :8000
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+alembic upgrade head
+python -m uvicorn app.main:app --reload
+
+# Terminal 2: web app on :3000 (frontend/.env.local → NEXT_PUBLIC_API_URL=http://127.0.0.1:8000)
+cd frontend && npm install && npm run dev
+```
+
+Open http://localhost:3000. API docs: http://127.0.0.1:8000/docs.
+
+### Option B: new architecture (PostgreSQL + Drizzle)
+
+```bash
+# Terminal 1: PostgreSQL 17 on :5433 (data kept in server/.pgdata)
+cd server && npm install && npm run db:local
+
+# Terminal 2: AI/speech service on :8000 (internal; the browser never calls it)
 cd ai-service
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 
-# Terminal 3: TypeScript API  → http://127.0.0.1:4000
-cd server && npm install && npm run db:migrate && npm run db:seed && npm run dev
+# Terminal 3: TypeScript API on :4000
+cd server
+npm run db:migrate          # apply reviewed migrations
+npm run db:seed             # question bank, prompt versions, settings (+ dev demo users)
+npm run dev
 
-# Terminal 4: Next.js frontend → http://localhost:3000
-cd frontend && npm install && npm run dev
+# Terminal 4: web app on :3000. Set frontend/.env.local → NEXT_PUBLIC_API_URL=http://127.0.0.1:4000
+cd frontend && npm run dev
 ```
 
-Production build of the API: `cd server && npm run build && npm run migrate:prod && npm start`.
+> Options A and B both use port 8000 (legacy API vs. AI service), so run one at a time.
 
-## 4. Docker Compose (PostgreSQL + AI service + API + frontend)
+### Option C: Docker Compose
 
 ```bash
 # .env must define POSTGRES_PASSWORD, SECRET_KEY and AI_SERVICE_TOKEN
 docker compose up --build
 ```
 
-`server` runs `node dist/src/db/migrate.js` before starting. The `ai` service is exposed only on the internal Docker network.
+This starts PostgreSQL, the AI service (internal network only), the API on :4000 (migrations run on startup) and the web app on :3000.
 
-## 5. Tests
+### Demo accounts (development only)
+
+Set `APP_ENV=development`, `ENABLE_DEMO_AUTH=1` and `DEMO_USER_PASSWORD` in `.env`. Seeding then creates `candidate@voxprep.local`, `reviewer@voxprep.local` and `admin@voxprep.local`, and the login page offers to fill them in. All of this is disabled when `APP_ENV=production`.
+
+---
+
+## Configuration
+
+All settings live in the root `.env` (template: [`.env.example`](.env.example)).
+
+| Variable | Used by | Purpose |
+|---|---|---|
+| `DATABASE_URL` | server | `postgresql://user:password@host:port/db` |
+| `SECRET_KEY`, `TOKEN_MINUTES` | server | JWT signing key and lifetime |
+| `PORT`, `CORS_ORIGINS` | server | API port (4000) and allowed browser origins |
+| `STORAGE_DIR`, `MAX_UPLOAD_MB` | server, ai-service | Where uploads are stored; upload size limit |
+| `PYTHON_AI_SERVICE_URL`, `AI_SERVICE_TOKEN` | server, ai-service | AI service address and shared secret |
+| `GROQ_API_KEY`, `GROQ_MODEL` | ai-service | **Both** required to enable the LLM; otherwise a labelled heuristic is used |
+| `ALLOW_MOCK_ASR` | ai-service, server | `1` only for tests/demos. The mock engine is not a real model |
+| `VAD_BACKEND`, `VAD_AGGRESSIVENESS` | ai-service | Voice-activity detection: WebRTC (if installed) or energy-based |
+| `APP_ENV`, `ENABLE_DEMO_AUTH`, `DEMO_USER_PASSWORD` | server | Dev-only demo accounts |
+| `RATE_LIMIT_ENABLED`, `AUTH_MAX_FAILED_LOGINS`, `AUTH_MAX_REGISTRATIONS_PER_HOUR` | server | Login/registration rate limiting |
+| `NEXT_PUBLIC_API_URL` | frontend (`frontend/.env.local`) | Which API the browser calls. Contains no secrets |
+
+---
+
+## Database: PostgreSQL + Drizzle
+
+The schema lives in [`server/src/db/schema/`](server/src/db/schema): 28 tables with foreign keys, indexes, unique constraints and CHECK constraints (for example, a role must be `candidate`, `reviewer` or `admin`, and scores must be 0–100). Full entity map: [`docs/DATABASE.md`](docs/DATABASE.md).
 
 ```bash
-# TypeScript API: integration tests against a REAL PostgreSQL 17 (embedded-postgres; a fresh,
-# migrated database per test file). The Python AI service is MOCKED in these (tests/fakeAi.ts).
-cd server && npm run typecheck && npm test
+cd server
+npm run db:generate -- --name <change>    # after editing the schema: generate a SQL migration, then REVIEW it
+npm run db:migrate                        # apply migrations
+npm run db:seed                           # idempotent seed (safe to re-run)
+npm run db:seed -- admin you@example.com 'StrongPass123'   # create or promote an admin
+npm run db:studio                         # browse data in Drizzle Studio
+npm run db:push                           # development only, never in production
+```
 
-# Live service-to-service tests (real TS client → real Python service, no mocks):
-AI_SERVICE_LIVE_URL=http://127.0.0.1:8000 AI_SERVICE_TOKEN=<token> npx vitest run tests/aiService.live.test.ts
+**Bringing over existing data:** a one-off importer copies the legacy SQLite database into PostgreSQL in a single transaction. It preserves IDs, continues the ID sequences, copies uploaded files and verifies row counts. Existing passwords keep working because the password-hash format is identical.
 
-# Use an existing PostgreSQL instead of the embedded one (e.g. CI):
-TEST_DATABASE_ADMIN_URL=postgresql://postgres:postgres@localhost:5432/postgres npm test
+```bash
+npm run db:import-sqlite -- ../backend/voxprep.db           # dry run: shows what would be imported
+npm run db:import-sqlite -- ../backend/voxprep.db --apply   # import into an empty, migrated database
+```
 
-# Python AI service (Groq calls mocked with httpx MockTransport; audio/metrics are real computations)
-cd ai-service && python -m pytest -q
+Migrations are forward-only. Take a `pg_dump` before migrating a production database, and undo a change with a new migration.
 
-# Frontend
+---
+
+## Testing
+
+```bash
+cd server && npm run typecheck && npm test    # integration tests on a real PostgreSQL (AI service mocked)
+cd ai-service && python -m pytest -q          # audio + metrics run for real; Groq calls are mocked
+cd backend && .venv/bin/python -m pytest -q   # legacy API
 cd frontend && npx tsc --noEmit && npm test && npm run build
 ```
 
-## Optional speech engines
+Latest results:
 
-- **faster-whisper:** `pip install faster-whisper` in `ai-service/`, then register a model in the ML Lab with provider `faster_whisper` and config `{"model_size": "tiny.en"}`.
-- **Vosk (Kaldi, a genuinely different engine):** `pip install vosk`, download e.g. `vosk-model-small-en-us-0.15`, and register provider `vosk` with config `{"model_path": "/abs/path"}`.
+| Suite | Result | What is real vs mocked |
+|---|---|---|
+| `server/` | **86 passed** (7 live tests skipped) | Real PostgreSQL 17 with a fresh migrated database per test file; the AI service is a documented test double |
+| `ai-service/` | **71 passed** (1 live test skipped) | Real audio analysis, VAD, JiWER and PDF parsing; Groq mocked via `httpx.MockTransport` |
+| `backend/` | **48 passed** | SQLite; Groq mocked |
+| `frontend/` | **4 passed**, type check and production build clean | Unit tests |
 
-## Demo accounts (development only)
+Live tests (no mocks) are opt-in:
 
-With `APP_ENV=development`, `ENABLE_DEMO_AUTH=1` and `DEMO_USER_PASSWORD` set, `npm run db:seed` (and API startup) creates `candidate@`, `reviewer@` and `admin@voxprep.local`. These are disabled in production.
+```bash
+# TypeScript client → real Python AI service
+AI_SERVICE_LIVE_URL=http://127.0.0.1:8000 AI_SERVICE_TOKEN=<token> npx vitest run tests/aiService.live.test.ts
+# Real faster-whisper transcription of a spoken clip (macOS `say`)
+cd ai-service && RUN_LIVE_ASR=1 python -m pytest -q -m live
+```
 
-## Further docs
+Manually verified benchmark (5 spoken clips, verified references): **faster-whisper tiny.en** WER 0.173 / CER 0.044 vs **Vosk small-en** WER 0.335 / CER 0.092. The regression test flagged Vosk as worse with a 95% CI of 0.073–0.259.
 
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/DATABASE.md`](docs/DATABASE.md) · [`docs/AI_SERVICE_CONTRACT.md`](docs/AI_SERVICE_CONTRACT.md) · [`docs/API.md`](docs/API.md) · [`docs/CHECKLIST.md`](docs/CHECKLIST.md) · [`docs/MIGRATION_DRIZZLE.md`](docs/MIGRATION_DRIZZLE.md)
+---
+
+## Optional engines: Groq, faster-whisper, Vosk
+
+None of these are required to run the app.
+
+- **Groq (LLM feedback):** set `GROQ_API_KEY` and `GROQ_MODEL` (pick a model at console.groq.com). Without them, evaluation uses a deterministic keyword rubric that is clearly labelled `heuristic_fallback` in the UI.
+- **faster-whisper:** `pip install faster-whisper` in the AI service, then register a model in the ML Lab with provider `faster_whisper` and config `{"model_size": "tiny.en"}`. The model downloads on first use; set `HF_HOME` to choose the cache folder.
+- **Vosk** (a different, Kaldi-based engine): `pip install vosk`, download a model such as `vosk-model-small-en-us-0.15`, and register provider `vosk` with config `{"model_path": "/absolute/path"}`.
+
+---
+
+## Known limitations
+
+- **Migration not finished:** the new TypeScript/Drizzle API is tested piece by piece but not yet verified end to end with the frontend, which still uses the legacy backend.
+- **Synchronous ASR:** transcription runs inside the request (no job queue yet), so long recordings make the request wait.
+- **Approximate word timings:** replay timings are spread across detected speech segments, not taken from ASR word timestamps. The UI says so.
+- **Heuristic fallback:** without an LLM key, evaluation is a deterministic rubric. It is honest but less nuanced, and its "consistency" is trivially perfect.
+- **Per-process rate limiting:** limits live in memory; use Redis for multi-instance deployments.
+- **Not implemented:** language and code-switching detection, text-to-speech model comparison, a sandboxed coding workspace, verified company question packs, account self-deletion and enforced data retention. STAR scoring is partial (concept-based, with no dedicated scorecard).
+
+---
+
+## Roadmap
+
+1. Switch the frontend to the new API and remove the legacy `backend/` (SQLAlchemy and Alembic).
+2. Background job queue for transcription and audio analysis.
+3. Real ASR word timestamps (faster-whisper `word_timestamps=True`).
+4. Redis-backed rate limiting; account data export and deletion.
+5. Playwright end-to-end tests in CI with a PostgreSQL service.
+
+---
+
+## Further documentation
+
+| Document | Covers |
+|---|---|
+| [`docs/DATABASE.md`](docs/DATABASE.md) | Drizzle schema, entity map, referential rules, migrations, seeding |
+| [`docs/AI_SERVICE_CONTRACT.md`](docs/AI_SERVICE_CONTRACT.md) | Every AI-service endpoint, its inputs, outputs and error codes |
+| [`docs/MIGRATION_DRIZZLE.md`](docs/MIGRATION_DRIZZLE.md) | Migration plan and status |
+| [`ai-service/README.md`](ai-service/README.md) | Running and configuring the AI service |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/API.md`](docs/API.md), [`docs/CHECKLIST.md`](docs/CHECKLIST.md) | The legacy Python backend's architecture, endpoint list and feature checklist (pre-migration) |
+
+---
+
+## License
+
+[MIT](LICENSE) © 2026 Kalash Kumari Thakur
