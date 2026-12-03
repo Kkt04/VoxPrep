@@ -6,6 +6,8 @@ os.environ["STORAGE_DIR"] = f"{_tmp}/storage"
 os.environ["ALLOW_MOCK_ASR"] = "1"
 os.environ["GROQ_API_KEY"] = ""
 os.environ["GROQ_MODEL"] = ""
+os.environ["APP_ENV"] = "test"
+os.environ["ENABLE_DEMO_AUTH"] = "0"
 
 import io
 import numpy as np

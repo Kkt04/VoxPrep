@@ -26,12 +26,23 @@ cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 alembic upgrade head
-uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload
 ```
 Optional — create an admin user (run from `backend/`):
 ```bash
 python ../scripts/seed_admin.py admin@example.com 'StrongPass123'
 ```
+
+### Local Development Demo Accounts (Dev-Only)
+When `APP_ENV=development`, `ENABLE_DEMO_AUTH=1`, and `DEMO_USER_PASSWORD` are set in `.env`, backend startup (and `python ../scripts/seed_demo.py`) idempotently seeds three local demo accounts with hashed passwords:
+
+| Role | Email | Default Dev Password | Landing Route |
+| --- | --- | --- | --- |
+| Candidate | `candidate@voxprep.local` | `DEMO_USER_PASSWORD` in `.env` (`VoxPrepDev!2026` locally) | `/dashboard` |
+| Reviewer | `reviewer@voxprep.local` | `DEMO_USER_PASSWORD` in `.env` (`VoxPrepDev!2026` locally) | `/admin` |
+| Admin | `admin@voxprep.local` | `DEMO_USER_PASSWORD` in `.env` (`VoxPrepDev!2026` locally) | `/admin` |
+
+On the `/login` page in `npm run dev` (`NODE_ENV=development`), a collapsible **Local Demo Accounts** panel lets you pre-fill credentials without auto-submitting. In production (`APP_ENV=production` / `next build`), demo seeding and `/api/auth/demo-accounts` are disabled (`404`) and the UI panel is excluded from the production bundle.
 
 ### 2. Start the Frontend (`http://localhost:3000`)
 In a second terminal:

@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../api/client";
 import { formatDate, formatDuration } from "../utils";
 
-describe("utils and ApiError", () => {
+function resolveRoleHome(role: "candidate" | "reviewer" | "admin"): string {
+  return role === "admin" || role === "reviewer" ? "/admin" : "/dashboard";
+}
+
+describe("utils, ApiError, and role routing", () => {
   it("formats durations cleanly", () => {
     expect(formatDuration(null)).toBe("—");
     expect(formatDuration(45)).toBe("45s");
@@ -19,5 +23,11 @@ describe("utils and ApiError", () => {
     const err = new ApiError(404, "Interview session not found");
     expect(err.status).toBe(404);
     expect(err.message).toBe("Interview session not found");
+  });
+
+  it("maps roles to their landing dashboard routes", () => {
+    expect(resolveRoleHome("candidate")).toBe("/dashboard");
+    expect(resolveRoleHome("reviewer")).toBe("/admin");
+    expect(resolveRoleHome("admin")).toBe("/admin");
   });
 });

@@ -30,6 +30,13 @@ class Settings:
     # Mock ASR is for tests/demo only and is always labelled "mock" in results.
     allow_mock_asr: bool = field(default_factory=lambda: os.getenv("ALLOW_MOCK_ASR", "0") == "1")
     cors_origins: str = field(default_factory=lambda: os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"))
+    app_env: str = field(default_factory=lambda: os.getenv("APP_ENV", "production").lower())
+    enable_demo_auth: bool = field(default_factory=lambda: os.getenv("ENABLE_DEMO_AUTH", "0") == "1")
+    demo_user_password: str = field(default_factory=lambda: os.getenv("DEMO_USER_PASSWORD", ""))
+
+
+def is_demo_auth_enabled(s: Settings) -> bool:
+    return s.app_env in ("development", "dev", "local", "test") and s.enable_demo_auth and bool(s.demo_user_password)
 
 
 def get_settings() -> Settings:

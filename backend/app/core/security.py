@@ -21,9 +21,10 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
-def create_token(user_id: int, role: str) -> str:
+def create_token(user_id: int, role: str, expires_minutes: int | None = None) -> str:
     s = get_settings()
-    exp = datetime.now(timezone.utc) + timedelta(minutes=s.token_minutes)
+    mins = expires_minutes if expires_minutes is not None else s.token_minutes
+    exp = datetime.now(timezone.utc) + timedelta(minutes=mins)
     return jwt.encode({"sub": str(user_id), "role": role, "exp": exp}, s.secret_key, algorithm="HS256")
 
 

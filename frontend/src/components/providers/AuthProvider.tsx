@@ -4,13 +4,20 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { useRouter } from "next/navigation";
 import { clearToken, getToken, setToken } from "@/lib/api/client";
 import { authApi } from "@/lib/api/modules";
-import type { AuthUser } from "@/lib/api/types";
+import type { AuthUser, UserRole } from "@/lib/api/types";
+
+export function getDefaultRouteForRole(role: UserRole): string {
+  if (role === "admin" || role === "reviewer") {
+    return "/admin";
+  }
+  return "/dashboard";
+}
 
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthUser>;
+  register: (name: string, email: string, password: string) => Promise<AuthUser>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -18,8 +25,8 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue>({
   user: null,
   loading: true,
-  login: async () => {},
-  register: async () => {},
+  login: async () => ({ id: 0, email: "", name: "", role: "candidate" }),
+  register: async () => ({ id: 0, email: "", name: "", role: "candidate" }),
   logout: async () => {},
   refreshUser: async () => {},
 });
@@ -51,17 +58,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshUser();
   }, [refreshUser]);
 
-  const login = async (email: string, password: string) => {
-    const res = await authApi.login({ email, password });
-    setToken(res.access_token);
+  const login = async (email: string, password: string, rememberMe = true): Promise<AuthUser> => {
+    const res = await authApi.login({ email, password, remember_me: rememberMe });
+    setToken(res.access_token, rememberMe);
     const me = await authApi.me();
     setUser(me);
-    router.push("/dashboard");
+    router.push(getDefaultRouteForRole(me.role));
+    return me;
   };
 
-  const register = async (name: string, email: string, password: string) => {
+  const register = async (name: string, email: string, password: string): Promise<AuthUser> => {
     await authApi.register({ name, email, password });
-    await login(email, password);
+    return login(email, password, true);
   };
 
   const logout = async () => {

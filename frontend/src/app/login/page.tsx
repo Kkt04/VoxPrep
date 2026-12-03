@@ -1,103 +1,249 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Activity } from "lucide-react";
-import { useAuth } from "@/components/providers/AuthProvider";
+import { useRouter } from "next/navigation";
+import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, ShieldCheck } from "lucide-react";
+import { AuthSplitLayout } from "@/components/auth/AuthSplitLayout";
+import { getDefaultRouteForRole, useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/providers/ToastProvider";
-import { Button, Card, Input } from "@/components/ui/Primitives";
+import { Badge, Button, Input, Skeleton } from "@/components/ui/Primitives";
+import { authApi } from "@/lib/api/modules";
+
+const IS_DEV = process.env.NODE_ENV !== "production";
+
+interface DemoAccount {
+  role: "candidate" | "reviewer" | "admin";
+  name: string;
+  email: string;
+  password: string;
+}
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { user, loading, login } = useAuth();
   const { toast } = useToast();
+  const router = useRouter();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Local dev demo accounts (fetched only in non-production builds when backend enables ENABLE_DEMO_AUTH=1)
+  const [demoAccounts, setDemoAccounts] = useState<DemoAccount[]>([]);
+  const [demoOpen, setDemoOpen] = useState(false);
+
+  useEffect(() => {
+    if (!loading && user) {
+      router.replace(getDefaultRouteForRole(user.role));
+    }
+  }, [loading, user, router]);
+
+  useEffect(() => {
+    if (!IS_DEV) return;
+    authApi
+      .demoAccounts()
+      .then((res) => {
+        if (res.enabled && Array.isArray(res.accounts)) {
+          setDemoAccounts(res.accounts);
+        }
+      })
+      .catch(() => {
+        // Backend disabled demo auth or unavailable; keep hidden
+      });
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!email.trim() || !password) {
-      setError("Please enter your email and password.");
+    const trimmed = email.trim();
+    if (!trimmed || !trimmed.includes("@")) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (!password) {
+      setError("Please enter your password.");
       return;
     }
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
-      toast("success", "Signed in", "Welcome back to VoxPrep AI.");
+      const authed = await login(trimmed, password, rememberMe);
+      toast("success", "Welcome back", `Signed in as ${authed.name} (${authed.role}).`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Invalid credentials";
+      const msg = err instanceof Error ? err.message : "Invalid email or password.";
       setError(msg);
     } finally {
       setSubmitting(false);
     }
   };
 
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-surface-canvas px-4 py-12">
-      <div className="w-full max-w-md">
-        <div className="mb-6 flex items-center justify-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
-            <Activity className="h-4 w-4" />
-          </div>
-          <span className="text-base font-semibold tracking-tight text-content-primary">VoxPrep AI</span>
+  const applyDemoAccount = (acct: DemoAccount) => {
+    setError(null);
+    setEmail(acct.email);
+    setPassword(acct.password);
+    toast("info", "Demo credentials filled", `Review ${acct.role} credentials and click Sign in.`);
+  };
+
+  if (loading || user) {
+    return (
+      <AuthSplitLayout>
+        <div className="space-y-4">
+          <Skeleton className="h-8 w-44" />
+          <Skeleton className="h-4 w-64" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
         </div>
+      </AuthSplitLayout>
+    );
+  }
 
-        <Card className="p-6">
-          <h1 className="text-lg font-semibold text-content-primary">Sign in to your workspace</h1>
-          <p className="mt-1 text-xs text-content-muted">Access your candidate dashboard, interviews, and speech analytics.</p>
+  return (
+    <AuthSplitLayout>
+      <div>
+        <h2 className="text-2xl font-semibold tracking-tight text-content-primary">Welcome back</h2>
+        <p className="mt-1.5 text-sm text-content-secondary">
+          Sign in to access your interviews, speech diagnostics, and evaluation workspace.
+        </p>
 
-          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-            <div>
-              <label htmlFor="email" className="mb-1.5 block text-xs font-medium text-content-secondary">
-                Email address
-              </label>
+        <form onSubmit={handleSubmit} className="mt-7 space-y-4" noValidate>
+          <div>
+            <label htmlFor="login-email" className="mb-1.5 block text-xs font-medium text-content-secondary">
+              Email address
+            </label>
+            <Input
+              id="login-email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="h-10"
+              required
+            />
+          </div>
+
+          <div>
+            <label htmlFor="login-password" className="mb-1.5 block text-xs font-medium text-content-secondary">
+              Password
+            </label>
+            <div className="relative">
               <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-
-            <div>
-              <label htmlFor="password" className="mb-1.5 block text-xs font-medium text-content-secondary">
-                Password
-              </label>
-              <Input
-                id="password"
-                type="password"
+                id="login-password"
+                type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                className="h-10 pr-10"
                 required
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-content-muted hover:text-content-primary"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
             </div>
+          </div>
 
-            {error && (
-              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
-                {error}
+          <div className="flex items-center justify-between pt-0.5">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-content-secondary">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-borderc accent-indigo-600"
+              />
+              <span>Remember me for 7 days</span>
+            </label>
+          </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="rounded-lg border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-500 dark:text-rose-400"
+            >
+              {error}
+            </div>
+          )}
+
+          <Button type="submit" size="lg" loading={submitting} className="w-full">
+            Sign in
+          </Button>
+        </form>
+
+        <p className="mt-6 text-center text-xs text-content-muted">
+          Don&apos;t have an account?{" "}
+          <Link href="/register" className="font-medium text-indigo-500 hover:underline dark:text-indigo-400">
+            Create a new account
+          </Link>
+        </p>
+
+        {/* Local Development Demo Accounts (rendered strictly in non-production builds when backend enables it) */}
+        {IS_DEV && demoAccounts.length > 0 && (
+          <div className="mt-7 rounded-xl border border-borderc bg-surface-card">
+            <button
+              type="button"
+              onClick={() => setDemoOpen((o) => !o)}
+              className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-surface-elevated/50"
+            >
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-3.5 w-3.5 text-indigo-400" />
+                <span className="text-xs font-semibold text-content-primary">Local Demo Accounts</span>
+                <Badge tone="warning">Dev only</Badge>
+              </div>
+              {demoOpen ? (
+                <ChevronUp className="h-4 w-4 text-content-muted" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-content-muted" />
+              )}
+            </button>
+
+            {demoOpen && (
+              <div className="space-y-2.5 border-t border-borderc px-4 py-3.5">
+                <p className="flex items-center gap-1.5 text-[11px] text-content-muted">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                  Select a seeded local account to pre-fill credentials, then click Sign in.
+                </p>
+                <div className="space-y-2">
+                  {demoAccounts.map((acct) => (
+                    <div
+                      key={acct.email}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-borderc bg-surface-inset px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <Badge
+                            tone={acct.role === "admin" ? "accent" : acct.role === "reviewer" ? "success" : "neutral"}
+                          >
+                            {acct.role}
+                          </Badge>
+                          <span className="truncate text-xs font-medium text-content-primary">{acct.name}</span>
+                        </div>
+                        <p className="mt-0.5 truncate font-mono text-[11px] text-content-muted">{acct.email}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => applyDemoAccount(acct)}
+                        className="shrink-0"
+                      >
+                        Use demo account
+                      </Button>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
-
-            <Button type="submit" loading={submitting} className="w-full">
-              Sign in
-            </Button>
-          </form>
-
-          <p className="mt-5 text-center text-xs text-content-muted">
-            New to VoxPrep AI?{" "}
-            <Link href="/register" className="font-medium text-indigo-400 hover:underline">
-              Create a candidate account
-            </Link>
-          </p>
-        </Card>
+          </div>
+        )}
       </div>
-    </div>
+    </AuthSplitLayout>
   );
 }

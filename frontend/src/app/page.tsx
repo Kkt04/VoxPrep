@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Activity, ArrowRight, AudioWaveform, BarChart3, Mic } from "lucide-react";
-import { useAuth } from "@/components/providers/AuthProvider";
+import { getDefaultRouteForRole, useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/Primitives";
 
 export default function HomePage() {
@@ -13,7 +13,7 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.replace("/dashboard");
+      router.replace(getDefaultRouteForRole(user.role));
     }
   }, [loading, user, router]);
 

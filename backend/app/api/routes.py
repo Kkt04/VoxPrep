@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 import soundfile as sf
 
 from app.api.deps import audit, current_user, get_dataset_for, require_roles
-from app.core.config import get_settings
+from app.core.config import get_settings, is_demo_auth_enabled
 from app.core.db import get_db
 from app.core.security import create_token, hash_password, verify_password
 from app.models.entities import (Annotation, Dataset, DatasetSample, Experiment, ExperimentResult, ModelRecord,
@@ -34,8 +34,9 @@ class RegisterIn(BaseModel):
 
 
 class LoginIn(BaseModel):
-    email: EmailStr
+    email: str = Field(min_length=3, max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str
+    remember_me: bool = False
 
 
 @router.post("/auth/register", status_code=201)
@@ -59,7 +60,24 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
         audit(db, u.id if u else None, "login_failed", body.email.lower())
         raise HTTPException(401, "Invalid credentials")
     audit(db, u.id, "login", f"user:{u.id}")
-    return {"access_token": create_token(u.id, u.role), "token_type": "bearer", "role": u.role}
+    expires = 60 * 24 * 7 if body.remember_me else None
+    return {"access_token": create_token(u.id, u.role, expires_minutes=expires), "token_type": "bearer", "role": u.role}
+
+
+@router.get("/auth/demo-accounts")
+def demo_accounts():
+    """Return local development demo credentials ONLY when APP_ENV is non-prod and ENABLE_DEMO_AUTH=1."""
+    s = get_settings()
+    if not is_demo_auth_enabled(s):
+        raise HTTPException(404, "Not found")
+    from app.services.workspace.seed import DEMO_ACCOUNTS
+    return {
+        "enabled": True,
+        "accounts": [
+            {"role": role, "name": name, "email": email, "password": s.demo_user_password}
+            for email, name, role in DEMO_ACCOUNTS
+        ],
+    }
 
 
 @router.get("/auth/me")

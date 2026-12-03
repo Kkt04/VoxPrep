@@ -1,7 +1,15 @@
-"""Idempotent seeding of starter question bank items and default application settings."""
+"""Idempotent seeding of starter question bank items, settings, and dev-only demo accounts."""
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.models.entities import AppSetting, QuestionBankItem
+from app.core.config import get_settings, is_demo_auth_enabled
+from app.core.security import hash_password
+from app.models.entities import AppSetting, QuestionBankItem, User
+
+DEMO_ACCOUNTS = [
+    ("candidate@voxprep.local", "Alex Rivera", "candidate"),
+    ("reviewer@voxprep.local", "Jordan Chen", "reviewer"),
+    ("admin@voxprep.local", "Morgan Patel", "admin"),
+]
 
 STARTER_QUESTIONS = [
     {
@@ -110,6 +118,29 @@ DEFAULT_SETTINGS = [
 ]
 
 
+def seed_demo_users(db: Session) -> list[str]:
+    """Seed local development demo accounts only when APP_ENV is non-prod and ENABLE_DEMO_AUTH=1."""
+    try:
+        s = get_settings()
+    except RuntimeError:
+        return []
+    if not is_demo_auth_enabled(s):
+        return []
+    created_or_ready: list[str] = []
+    pw_hash = hash_password(s.demo_user_password)
+    for email, name, role in DEMO_ACCOUNTS:
+        existing = db.scalar(select(User).where(User.email == email))
+        if existing:
+            existing.role = role
+            existing.is_active = True
+            existing.password_hash = pw_hash
+        else:
+            db.add(User(email=email, name=name, password_hash=pw_hash, role=role, is_active=True))
+        created_or_ready.append(email)
+    db.commit()
+    return created_or_ready
+
+
 def seed_defaults(db: Session) -> None:
     if not db.scalar(select(QuestionBankItem.id).limit(1)):
         for item in STARTER_QUESTIONS:
@@ -118,3 +149,4 @@ def seed_defaults(db: Session) -> None:
         if not db.scalar(select(AppSetting).where(AppSetting.key == key)):
             db.add(AppSetting(key=key, value=val, description=desc))
     db.commit()
+    seed_demo_users(db)

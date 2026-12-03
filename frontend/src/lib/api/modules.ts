@@ -26,12 +26,17 @@ export const authApi = {
       body: JSON.stringify(payload),
       skipAuthRedirect: true,
     }),
-  login: (payload: { email: string; password: string }) =>
+  login: (payload: { email: string; password: string; remember_me?: boolean }) =>
     apiRequest<LoginResponse>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify(payload),
       skipAuthRedirect: true,
     }),
+  demoAccounts: () =>
+    apiRequest<{
+      enabled: boolean;
+      accounts: Array<{ role: "candidate" | "reviewer" | "admin"; name: string; email: string; password: string }>;
+    }>("/api/auth/demo-accounts", { skipAuthRedirect: true }),
   me: () => apiRequest<AuthUser>("/api/auth/me", { skipAuthRedirect: true }),
   logout: () => apiRequest<{ logged_out: boolean }>("/api/auth/logout", { method: "POST", skipAuthRedirect: true }),
 };
