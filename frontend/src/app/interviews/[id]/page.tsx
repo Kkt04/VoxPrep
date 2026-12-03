@@ -318,7 +318,7 @@ function InterviewDetailContent() {
                         <span className="text-xs font-semibold text-content-primary">
                           Q{t.turn_index} · {t.topic}
                           {(t.bookmarked || t.needs_revision) && (
-                            <span className="ml-1.5 rounded-full bg-violet-500/15 px-2 py-0.5 text-[10px] text-violet-500">
+                            <span className="ml-1.5 rounded-full bg-note/15 px-2 py-0.5 text-[10px] text-note">
                               {t.needs_revision ? "Revise" : "Saved"}
                             </span>
                           )}

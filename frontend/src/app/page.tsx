@@ -59,7 +59,7 @@ export default function HomePage() {
             {/* Interactive Role / Topic Launcher */}
             <form
               onSubmit={handleLaunch}
-              className="mt-8 w-full max-w-3xl rounded-card border border-borderc bg-surface-card p-3.5 shadow-card sm:p-4"
+              className="mt-8 w-full max-w-3xl rounded-card border border-borderc-control bg-surface-card p-3.5 shadow-card transition-shadow focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/25 sm:p-4"
             >
               <div className="flex items-start gap-2.5 px-2 pt-1">
                 <Mic className="mt-1 h-4 w-4 shrink-0 text-primary-ink" />
@@ -137,7 +137,7 @@ export default function HomePage() {
                   alt="Candidate practicing in a VoxPrep mock interview"
                   className="absolute inset-0 h-full w-full object-cover object-center"
                 />
-                <span className="absolute left-4 top-4 rounded-md bg-white/95 px-2.5 py-1 text-xs font-medium text-content-primary shadow-card">
+                <span className="absolute left-4 top-4 rounded-md bg-surface-card/95 px-2.5 py-1 text-xs font-medium text-content-primary shadow-card">
                   Live capture &amp; replay
                 </span>
               </div>
@@ -156,7 +156,7 @@ export default function HomePage() {
 
             {/* Cell 4 */}
             <div className="flex min-h-[260px] flex-col items-center justify-center gap-4 rounded-card border border-primary-tint bg-primary-soft p-6 text-center md:col-start-3 md:row-span-2 md:row-start-1 md:min-h-0">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-primary ring-1 ring-inset ring-primary-tint">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-surface-card text-primary ring-1 ring-inset ring-primary-tint">
                 <Zap className="h-6 w-6" />
               </div>
               <div>

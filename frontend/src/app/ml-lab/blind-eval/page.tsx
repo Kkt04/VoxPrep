@@ -282,7 +282,7 @@ function PairForm({ eid, pair, onDone }: { eid: number; pair: Pair; onDone: () =
             onClick={() => setChoice(c)}
             className={cn(
               "rounded-full border px-3 py-1 text-[11px]",
-              choice === c ? "border-primary bg-primary-strong text-white" : "border-borderc text-content-secondary hover:border-borderc-strong"
+              choice === c ? "border-primary bg-primary-strong text-primary-fg" : "border-borderc text-content-secondary hover:border-borderc-strong"
             )}
           >
             {c}

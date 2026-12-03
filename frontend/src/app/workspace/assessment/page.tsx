@@ -339,7 +339,7 @@ export default function AssessmentPage() {
                                 className={cn(
                                   "h-7 w-7 rounded-lg border text-[11px] font-medium transition-colors",
                                   val === n
-                                    ? "border-primary bg-primary-strong text-white"
+                                    ? "border-primary bg-primary-strong text-primary-fg"
                                     : "border-borderc text-content-secondary hover:border-borderc-strong"
                                 )}
                               >

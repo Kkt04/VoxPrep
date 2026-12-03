@@ -69,12 +69,12 @@ export default function PricingPage() {
               <div className="border-b border-primary-tint bg-primary-soft p-8">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <div className="rounded-lg bg-white p-1.5 text-primary ring-1 ring-inset ring-primary-tint">
+                    <div className="rounded-lg bg-surface-card p-1.5 text-primary ring-1 ring-inset ring-primary-tint">
                       <Rocket className="h-4 w-4" />
                     </div>
                     <span className="font-semibold text-content-primary">Self-Hosted Pro</span>
                   </div>
-                  <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-primary-ink ring-1 ring-inset ring-primary-tint">
+                  <span className="rounded-md bg-surface-card px-2 py-0.5 text-[11px] font-semibold text-primary-ink ring-1 ring-inset ring-primary-tint">
                     Recommended
                   </span>
                 </div>

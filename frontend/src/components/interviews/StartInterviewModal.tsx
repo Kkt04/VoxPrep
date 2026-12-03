@@ -276,7 +276,7 @@ export function StartInterviewModal({
                       type="button"
                       onClick={() => setModes((prev) => prev.filter((_, i) => i !== idx))}
                       disabled={modes.length === 1}
-                      className="rounded-lg p-1.5 text-content-muted hover:text-danger disabled:opacity-30"
+                      className="rounded-lg p-1.5 text-content-secondary hover:bg-danger-soft hover:text-danger-ink disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:text-content-secondary"
                       aria-label="Remove mode"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

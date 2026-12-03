@@ -146,8 +146,8 @@ function TrendsTab() {
             <YAxis domain={[0, 100]} tick={AXIS} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
-            <Line type="monotone" dataKey="technical_score" name="Technical (content)" stroke="#4F83E8" strokeWidth={2} dot={{ r: 3 }} />
-            <Line type="monotone" dataKey="communication_score" name="Communication (delivery)" stroke="#94A3B8" strokeWidth={2} dot={{ r: 3 }} />
+            <Line type="monotone" dataKey="technical_score" name="Technical (content)" stroke="var(--chart-1)" strokeWidth={2} dot={{ r: 3 }} />
+            <Line type="monotone" dataKey="communication_score" name="Communication (delivery)" stroke="var(--chart-2)" strokeWidth={2} dot={{ r: 3 }} />
           </LineChart>
         </ChartCard>
 
@@ -157,7 +157,7 @@ function TrendsTab() {
             <XAxis type="number" domain={[0, 100]} tick={AXIS} />
             <YAxis type="category" dataKey="topic" width={110} tick={{ fontSize: 11, fill: "var(--text-secondary)" }} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
-            <Bar dataKey="avg_score" name="Avg score" fill="#4F83E8" radius={[0, 6, 6, 0]} />
+            <Bar dataKey="avg_score" name="Avg score" fill="var(--chart-1)" radius={[0, 6, 6, 0]} />
           </BarChart>
         </ChartCard>
 
@@ -169,8 +169,8 @@ function TrendsTab() {
             <YAxis yAxisId="r" orientation="right" allowDecimals={false} tick={AXIS} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
-            <Line yAxisId="l" type="monotone" dataKey="avg_wpm" name="WPM" stroke="#4F83E8" strokeWidth={2} dot={{ r: 3 }} connectNulls />
-            <Line yAxisId="r" type="monotone" dataKey="filler_count" name="Filler words" stroke="#D97706" strokeWidth={2} dot={{ r: 3 }} />
+            <Line yAxisId="l" type="monotone" dataKey="avg_wpm" name="WPM" stroke="var(--chart-1)" strokeWidth={2} dot={{ r: 3 }} connectNulls />
+            <Line yAxisId="r" type="monotone" dataKey="filler_count" name="Filler words" stroke="var(--chart-3)" strokeWidth={2} dot={{ r: 3 }} />
           </LineChart>
         </ChartCard>
 
@@ -180,8 +180,8 @@ function TrendsTab() {
             <XAxis dataKey="date" tick={AXIS} />
             <YAxis allowDecimals={false} tick={AXIS} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
-            <Area type="monotone" dataKey="questions" name="Questions" stroke="#4F83E8" fill="#4F83E8" fillOpacity={0.15} />
-            <Area type="monotone" dataKey="interviews" name="Interviews" stroke="#94A3B8" fill="#94A3B8" fillOpacity={0.15} />
+            <Area type="monotone" dataKey="questions" name="Questions" stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.15} />
+            <Area type="monotone" dataKey="interviews" name="Interviews" stroke="var(--chart-2)" fill="var(--chart-2)" fillOpacity={0.15} />
           </AreaChart>
         </ChartCard>
       </div>

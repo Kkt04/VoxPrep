@@ -3,6 +3,7 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Pause, Play, Volume2 } from "lucide-react";
 import WaveSurfer from "wavesurfer.js";
+import { useTheme } from "@/components/providers/ThemeProvider";
 import { apiFetchBlob } from "@/lib/api/client";
 import type { AnnotationItem } from "@/lib/api/types";
 import { cn, formatDuration } from "@/lib/utils";
@@ -31,6 +32,13 @@ interface WaveformPlayerProps {
   onTimeChange?: (seconds: number) => void;
   showSpeedControl?: boolean;
 }
+
+/** WaveSurfer draws on <canvas>, which can't read CSS variables, so resolve the active theme's colours. */
+const waveColors = () => ({
+  waveColor: cssVar("--border-strong", "#cbd5e1"),
+  progressColor: cssVar("--brand", "#4f83e8"),
+  cursorColor: cssVar("--brand", "#4f83e8"),
+});
 
 const cssVar = (name: string, fallback: string) => {
   if (typeof window === "undefined") return fallback;
@@ -76,9 +84,7 @@ export const WaveformPlayer = forwardRef<WaveformPlayerHandle, WaveformPlayerPro
           barGap: 2,
           barRadius: 2,
           normalize: true,
-          waveColor: cssVar("--border-strong", "#94a3b8"),
-          progressColor: "#4F83E8",
-          cursorColor: "#4F83E8",
+          ...waveColors(),
           dragToSeek: true,
         });
         wsRef.current = ws;
@@ -116,6 +122,13 @@ export const WaveformPlayer = forwardRef<WaveformPlayerHandle, WaveformPlayerPro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audioApiPath]);
 
+  // Re-colour the waveform when the theme changes (after the new theme's variables are applied).
+  const { theme } = useTheme();
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => wsRef.current?.setOptions(waveColors()));
+    return () => window.cancelAnimationFrame(id);
+  }, [theme]);
+
   useEffect(() => {
     wsRef.current?.setPlaybackRate(rate, true);
   }, [rate]);
@@ -146,7 +159,7 @@ export const WaveformPlayer = forwardRef<WaveformPlayerHandle, WaveformPlayerPro
             type="button"
             disabled={loadingAudio || !!audioError}
             onClick={() => wsRef.current?.playPause()}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-strong text-white hover:bg-primary-hover disabled:opacity-40"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-strong text-primary-fg hover:bg-primary-hover disabled:opacity-60"
             aria-label={playing ? "Pause audio" : "Play audio"}
           >
             {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 translate-x-0.5" />}
@@ -194,8 +207,8 @@ export const WaveformPlayer = forwardRef<WaveformPlayerHandle, WaveformPlayerPro
                 className={cn(
                   "absolute top-1 bottom-1 z-10",
                   width > 0 ? "opacity-25 hover:opacity-45" : "w-[3px] -translate-x-1/2 rounded-full",
-                  m.kind === "note" && "bg-violet-500",
-                  m.kind === "pause" && "bg-slate-400",
+                  m.kind === "note" && "bg-note",
+                  m.kind === "pause" && "bg-content-faint",
                   m.kind === "filler" && "bg-warning",
                   m.kind === "issue" && "bg-danger"
                 )}
@@ -214,7 +227,7 @@ export const WaveformPlayer = forwardRef<WaveformPlayerHandle, WaveformPlayerPro
                 <div
                   key={i}
                   title={`${seg.kind}: ${seg.start_s}s – ${seg.end_s}s`}
-                  className={seg.kind === "speech" ? "bg-success/75" : "bg-slate-600/35"}
+                  className={seg.kind === "speech" ? "bg-success/75" : "bg-content-faint/40"}
                   style={{ width: `${widthPct}%` }}
                 />
               );
@@ -226,7 +239,7 @@ export const WaveformPlayer = forwardRef<WaveformPlayerHandle, WaveformPlayerPro
                 <span className="h-1.5 w-1.5 rounded-full bg-success" /> Speech VAD
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-slate-500" /> Silence / Pause
+                <span className="h-1.5 w-1.5 rounded-full bg-content-muted" /> Silence / Pause
               </span>
             </span>
             {annotations.length > 0 && <span>{annotations.length} annotation(s)</span>}

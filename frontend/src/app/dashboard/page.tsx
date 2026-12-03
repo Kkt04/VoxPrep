@@ -420,8 +420,8 @@ export default function DashboardPage() {
                             fontSize: "12px",
                           }}
                         />
-                        <Line type="monotone" dataKey="technical_score" name="Technical Quality" stroke="#4F83E8" strokeWidth={2.3} dot={{ r: 3 }} />
-                        <Line type="monotone" dataKey="communication_score" name="Communication Delivery" stroke="#94A3B8" strokeWidth={2.1} dot={{ r: 3 }} />
+                        <Line type="monotone" dataKey="technical_score" name="Technical Quality" stroke="var(--chart-1)" strokeWidth={2.3} dot={{ r: 3 }} />
+                        <Line type="monotone" dataKey="communication_score" name="Communication Delivery" stroke="var(--chart-2)" strokeWidth={2.1} dot={{ r: 3 }} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
@@ -456,7 +456,7 @@ export default function DashboardPage() {
                             fontSize: "12px",
                           }}
                         />
-                        <Bar dataKey="avg_score" name="Avg Score" fill="#4F83E8" radius={[0, 6, 6, 0]} />
+                        <Bar dataKey="avg_score" name="Avg Score" fill="var(--chart-1)" radius={[0, 6, 6, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -491,8 +491,8 @@ export default function DashboardPage() {
                             fontSize: "12px",
                           }}
                         />
-                        <Area type="monotone" dataKey="questions" name="Questions Answered" stroke="#4F83E8" fill="#4F83E8" fillOpacity={0.18} />
-                        <Area type="monotone" dataKey="interviews" name="Sessions" stroke="#94A3B8" fill="#94A3B8" fillOpacity={0.14} />
+                        <Area type="monotone" dataKey="questions" name="Questions Answered" stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.18} />
+                        <Area type="monotone" dataKey="interviews" name="Sessions" stroke="var(--chart-2)" fill="var(--chart-2)" fillOpacity={0.14} />
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>
@@ -528,8 +528,8 @@ export default function DashboardPage() {
                             fontSize: "12px",
                           }}
                         />
-                        <Line yAxisId="left" type="monotone" dataKey="avg_wpm" name="Speaking Pace (WPM)" stroke="#4F83E8" strokeWidth={2.2} connectNulls />
-                        <Line yAxisId="right" type="monotone" dataKey="filler_count" name="Filler Words" stroke="#D97706" strokeWidth={2} />
+                        <Line yAxisId="left" type="monotone" dataKey="avg_wpm" name="Speaking Pace (WPM)" stroke="var(--chart-1)" strokeWidth={2.2} connectNulls />
+                        <Line yAxisId="right" type="monotone" dataKey="filler_count" name="Filler Words" stroke="var(--chart-3)" strokeWidth={2} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>

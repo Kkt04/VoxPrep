@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowLeft, AudioWaveform, BarChart3, ListChecks } from "lucide-react";
 import { Logo } from "@/components/layout/AppShell";
+import { ThemeToggle } from "@/components/providers/ThemeProvider";
 
 const POINTS = [
   {
@@ -40,7 +41,7 @@ export function AuthSplitLayout({ children }: { children: React.ReactNode }) {
           <ul className="mt-8 space-y-5">
             {POINTS.map(({ icon: Icon, title, body }) => (
               <li key={title} className="flex gap-3.5">
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-primary ring-1 ring-inset ring-primary-tint">
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-card text-primary ring-1 ring-inset ring-primary-tint">
                   <Icon className="h-4 w-4" />
                 </span>
                 <div>
@@ -61,13 +62,16 @@ export function AuthSplitLayout({ children }: { children: React.ReactNode }) {
           <Link href="/" className="lg:hidden" aria-label="VoxPrep home">
             <Logo />
           </Link>
+          <div className="ml-auto flex items-center gap-2">
+          <ThemeToggle withLabel />
           <Link
             href="/"
-            className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-content-secondary transition-colors hover:bg-surface-elevated hover:text-content-primary"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-content-secondary transition-colors hover:bg-surface-elevated hover:text-content-primary"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to home
           </Link>
+          </div>
         </div>
         <div className="mx-auto my-auto w-full max-w-[400px] py-10">{children}</div>
       </main>

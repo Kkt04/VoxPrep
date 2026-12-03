@@ -223,9 +223,9 @@ export function ReplayPanel({
       {turn.has_audio && (
         <div className="flex flex-wrap gap-3 text-[10px] text-content-muted">
           <Legend className="bg-warning" label="Filler word" />
-          <Legend className="bg-slate-400" label={`Pause ≥ ${LONG_PAUSE_S}s`} />
+          <Legend className="bg-content-faint" label={`Pause ≥ ${LONG_PAUSE_S}s`} />
           <Legend className="bg-danger" label="Audio issue" />
-          <Legend className="bg-violet-500" label="Your note" />
+          <Legend className="bg-note" label="Your note" />
           <span>Interruptions/overlapping speech are not detected (single-speaker recordings).</span>
         </div>
       )}
@@ -248,7 +248,7 @@ export function ReplayPanel({
               return (
                 <React.Fragment key={i}>
                   {s.pauseBefore >= LONG_PAUSE_S && (
-                    <span className="mr-1 inline-block rounded bg-slate-500/15 px-1.5 text-[10px] text-content-muted">pause {s.pauseBefore.toFixed(1)}s</span>
+                    <span className="mr-1 inline-block rounded bg-content-muted/15 px-1.5 text-[10px] text-content-muted">pause {s.pauseBefore.toFixed(1)}s</span>
                   )}
                   <button
                     type="button"
@@ -462,7 +462,7 @@ export function ReplayPanel({
               {turn.notes.map((n) => (
                 <li key={n.id} className="flex items-start justify-between gap-2 py-2 text-xs">
                   <button type="button" onClick={() => playerRef.current?.seek(n.timestamp_s)} className="flex gap-2 text-left">
-                    <span className="font-mono text-violet-500">{formatDuration(n.timestamp_s)}</span>
+                    <span className="font-mono text-note">{formatDuration(n.timestamp_s)}</span>
                     <span className="text-content-secondary">{n.note_text}</span>
                   </button>
                   <button type="button" onClick={() => deleteNote(n.id)} aria-label="Delete note" className="text-content-muted hover:text-danger">

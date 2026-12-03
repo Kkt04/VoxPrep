@@ -94,19 +94,19 @@ export function Button({
       aria-busy={loading || undefined}
       className={cn(
         "inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap font-medium transition-colors duration-150",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white",
-        "disabled:cursor-not-allowed disabled:opacity-50",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-canvas",
+        "disabled:cursor-not-allowed disabled:opacity-60 disabled:saturate-50",
         "rounded-control", // `pill` kept for API compatibility; all buttons share one radius
         pill && "",
         size === "sm" && "h-8 px-3 text-xs",
         size === "md" && "h-9 px-3.5 text-sm",
         size === "lg" && "h-11 px-5 text-sm",
-        variant === "primary" && "bg-primary-strong text-white hover:bg-primary-hover",
-        variant === "soft" && "bg-primary-soft text-primary-ink hover:bg-primary-tint",
+        variant === "primary" && "bg-primary-strong text-primary-fg hover:bg-primary-hover active:bg-primary-hover",
+        variant === "soft" && "border border-primary-tint bg-primary-soft text-primary-ink hover:bg-primary-tint",
         variant === "secondary" &&
-          "border border-borderc bg-surface-card text-content-primary hover:border-borderc-strong hover:bg-surface-elevated",
-        variant === "ghost" && "text-content-secondary hover:bg-surface-elevated hover:text-content-primary",
-        variant === "danger" && "bg-danger text-white hover:bg-danger-hover",
+          "border border-borderc-control bg-surface-card text-content-primary hover:bg-surface-elevated active:bg-surface-elevated",
+        variant === "ghost" && "text-content-secondary hover:bg-surface-elevated hover:text-content-primary active:bg-surface-elevated",
+        variant === "danger" && "bg-danger text-danger-fg hover:bg-danger-hover",
         className
       )}
       {...props}
@@ -124,11 +124,11 @@ export function Badge({ tone = "neutral", className, children }: { tone?: BadgeT
     <span
       className={cn(
         "inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium leading-4 ring-1 ring-inset",
-        tone === "neutral" && "bg-slate-50 text-content-secondary ring-slate-200",
+        tone === "neutral" && "bg-surface-elevated text-content-secondary ring-borderc-strong",
         tone === "accent" && "bg-primary-soft text-primary-ink ring-primary-tint",
-        tone === "success" && "bg-success-soft text-success-ink ring-green-200",
-        tone === "warning" && "bg-warning-soft text-warning-ink ring-amber-200",
-        tone === "danger" && "bg-danger-soft text-danger ring-red-200",
+        tone === "success" && "bg-success-soft text-success-ink ring-success-line",
+        tone === "warning" && "bg-warning-soft text-warning-ink ring-warning-line",
+        tone === "danger" && "bg-danger-soft text-danger-ink ring-danger-line",
         className
       )}
     >
@@ -138,9 +138,9 @@ export function Badge({ tone = "neutral", className, children }: { tone?: BadgeT
 }
 
 const fieldBase =
-  "w-full rounded-control border border-borderc bg-surface-card text-sm text-content-primary transition-[border-color,box-shadow] duration-150 " +
-  "hover:border-borderc-strong focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary/15 " +
-  "disabled:cursor-not-allowed disabled:bg-surface-elevated disabled:text-content-muted";
+  "w-full rounded-control border border-borderc-control bg-surface-inset text-sm text-content-primary transition-[border-color,box-shadow] duration-150 " +
+  "hover:border-content-muted focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary/25 " +
+  "disabled:cursor-not-allowed disabled:bg-surface-elevated disabled:text-content-muted disabled:opacity-70";
 
 export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(fieldBase, "h-10 px-3", className)} {...props} />;
@@ -169,7 +169,7 @@ export function Tabs({
   onChange: (id: string) => void;
 }) {
   return (
-    <div role="tablist" className="inline-flex max-w-full flex-wrap gap-1 rounded-control bg-slate-100/80 p-1">
+    <div role="tablist" className="inline-flex max-w-full flex-wrap gap-1 rounded-control border border-borderc bg-surface-elevated p-1">
       {tabs.map((t) => {
         const on = active === t.id;
         return (
@@ -181,8 +181,8 @@ export function Tabs({
             onClick={() => onChange(t.id)}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-              on ? "bg-white text-content-primary shadow-card ring-1 ring-borderc" : "text-content-muted hover:text-content-primary"
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
+              on ? "bg-surface-card text-content-primary shadow-card ring-1 ring-borderc-strong" : "text-content-secondary hover:bg-surface-card/60 hover:text-content-primary"
             )}
           >
             {t.icon}
@@ -195,7 +195,7 @@ export function Tabs({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("animate-pulse rounded-card bg-slate-100", className)} />;
+  return <div aria-hidden className={cn("animate-pulse rounded-card bg-surface-elevated", className)} />;
 }
 
 export function EmptyState({
@@ -223,8 +223,8 @@ export function EmptyState({
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex flex-col items-center justify-center rounded-card border border-red-200 bg-danger-soft px-6 py-10 text-center">
-      <AlertTriangle className="mb-2 h-5 w-5 text-danger" aria-hidden />
+    <div role="alert" className="flex flex-col items-center justify-center rounded-card border border-danger-line bg-danger-soft px-6 py-10 text-center">
+      <AlertTriangle className="mb-2 h-5 w-5 text-danger-ink" aria-hidden />
       <p className="text-sm font-semibold text-content-primary">Unable to load data</p>
       <p className="mt-1 max-w-md text-[0.8125rem] text-content-secondary">{message}</p>
       {onRetry && (
@@ -273,7 +273,7 @@ export function Modal({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/25 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-overlay/30 p-0 dark:bg-overlay/60 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={panelRef}
         role="dialog"
@@ -290,7 +290,7 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-content-muted transition-colors hover:bg-surface-elevated hover:text-content-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="rounded-lg p-1.5 text-content-secondary transition-colors hover:bg-surface-elevated hover:text-content-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
             aria-label="Close dialog"
           >
             <X className="h-4 w-4" />

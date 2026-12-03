@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { useAuth, getDefaultRouteForRole } from "@/components/providers/AuthProvider";
 import { Logo } from "@/components/layout/AppShell";
+import { ThemeToggle } from "@/components/providers/ThemeProvider";
 import { Button } from "@/components/ui/Primitives";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +50,7 @@ export function PublicNavbar() {
           </nav>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle />
 
             <div className="hidden items-center gap-2 md:flex">
               {user ? (

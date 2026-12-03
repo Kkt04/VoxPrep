@@ -1,11 +1,13 @@
 import type { Config } from "tailwindcss";
 
 /**
- * VoxPrep AI design tokens: light theme only.
- * Brand blue (#4F83E8) is used for fills/accents; darker "strong"/"ink" shades exist so white-on-blue
- * button text and blue link text meet WCAG AA (≥ 4.5:1).
+ * VoxPrep AI design tokens. Every colour resolves to a CSS variable defined for both themes in
+ * src/app/theme.css (light on :root, dark on :root.dark), so components never need `dark:` variants.
  */
+const v = (name: string) => `rgb(var(--c-${name}) / <alpha-value>)`;
+
 const config: Config = {
+  darkMode: "class",
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
@@ -15,32 +17,43 @@ const config: Config = {
       },
       colors: {
         primary: {
-          DEFAULT: "#4F83E8", // brand: icons, progress, focus rings, charts
-          strong: "#3B70DA", // solid buttons (white text 4.65:1)
-          hover: "#3468D4",
-          ink: "#2F62CC", // blue text / links (≥ 4.9:1 on white & soft)
-          secondary: "#78A7F5",
-          soft: "#EAF2FF", // light blue surface (active nav, selected rows)
-          tint: "#DCE9FF", // soft accent (badges, chart fills)
+          DEFAULT: v("primary"),
+          secondary: v("primary-2"),
+          strong: v("primary-strong"),
+          hover: v("primary-hover"),
+          fg: v("primary-fg"),
+          ink: v("primary-ink"),
+          soft: v("primary-soft"),
+          tint: v("primary-tint"),
         },
-        success: { DEFAULT: "#16A34A", ink: "#15803D", soft: "#F0FDF4" },
-        warning: { DEFAULT: "#D97706", ink: "#B45309", soft: "#FFFBEB" },
-        danger: { DEFAULT: "#DC2626", hover: "#B91C1C", soft: "#FEF2F2" },
+        success: { DEFAULT: v("success"), ink: v("success-ink"), soft: v("success-soft"), line: v("success-line") },
+        warning: { DEFAULT: v("warning"), ink: v("warning-ink"), soft: v("warning-soft"), line: v("warning-line") },
+        danger: {
+          DEFAULT: v("danger"),
+          hover: v("danger-hover"),
+          fg: v("danger-fg"),
+          ink: v("danger-ink"),
+          soft: v("danger-soft"),
+          line: v("danger-line"),
+        },
+        note: v("note"),
+        overlay: v("overlay"),
         surface: {
-          canvas: "var(--bg-canvas)",
-          card: "var(--bg-card)",
-          elevated: "var(--bg-elevated)",
-          inset: "var(--bg-inset)",
+          canvas: v("canvas"),
+          card: v("card"),
+          elevated: v("elevated"),
+          inset: v("inset"),
         },
         borderc: {
-          DEFAULT: "var(--border-color)",
-          strong: "var(--border-strong)",
+          DEFAULT: v("border"),
+          strong: v("border-strong"),
+          control: v("control"),
         },
         content: {
-          primary: "var(--text-primary)",
-          secondary: "var(--text-secondary)",
-          muted: "var(--text-muted)",
-          faint: "var(--text-faint)",
+          primary: v("text"),
+          secondary: v("text-2"),
+          muted: v("text-muted"),
+          faint: v("text-faint"),
         },
       },
       borderRadius: {
@@ -48,11 +61,8 @@ const config: Config = {
         control: "10px",
       },
       boxShadow: {
-        card: "0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.02)",
-        pop: "0 12px 32px -12px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06)",
-      },
-      fontSize: {
-        "2xs": ["0.6875rem", { lineHeight: "1rem" }],
+        card: "0 1px 2px rgb(15 23 42 / 0.05)",
+        pop: "0 16px 40px -16px rgb(0 0 0 / 0.35), 0 2px 6px rgb(0 0 0 / 0.08)",
       },
     },
   },
