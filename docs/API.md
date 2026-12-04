@@ -41,11 +41,11 @@ Tag `core` covers auth, datasets, samples, models, experiments, regression, anno
 
 | Method | Path | Summary |
 |---|---|---|
-| GET | `/api/admin/analytics` | Platform Analytics |
-| GET | `/api/admin/interviews` | List Interviews For Review |
+| GET | `/api/admin/analytics` | Platform Analytics (admin only) |
+| GET | `/api/admin/interviews` | List Interviews For Review (admin only; reviewers use `/api/staff/interviews`) |
 | GET | `/api/admin/settings` | Get Admin Settings |
 | PUT | `/api/admin/settings` | Update Admin Settings |
-| GET | `/api/admin/users` | List Users |
+| GET | `/api/admin/users` | List Users (admin only) |
 | PATCH | `/api/admin/users/{user_id}` | Update User |
 | GET | `/api/qa/assignments` | List Qa Assignments |
 | POST | `/api/qa/assignments` | Create Qa Assignment |
@@ -144,8 +144,47 @@ Tag `core` covers auth, datasets, samples, models, experiments, regression, anno
 | PUT | `/api/workspace/profile` | Upsert Profile |
 | GET | `/api/workspace/progress` | Get Progress |
 | GET | `/api/workspace/question-bank` | List Question Bank |
-| POST | `/api/workspace/question-bank` | Add Question Bank Item |
+| POST | `/api/workspace/question-bank` | Add Question Bank Item (admin only) |
 | GET | `/api/workspace/resumes` | List Resumes |
 | POST | `/api/workspace/resumes` | Upload Resume |
 | DELETE | `/api/workspace/resumes/{resume_id}` | Delete Resume |
 | GET | `/api/workspace/resumes/{resume_id}/download` | Download Resume |
+
+
+## Question bank & practice (TypeScript API)
+
+All require a signed-in user. Write operations require `admin` (403 otherwise). Candidates never see archived questions (404) and get `expected_points` / `expected_answer` empty (`concepts_hidden: true`) until they have submitted an attempt.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/api/workspace/question-bank` | all | `topic`, `difficulty`, `category`, `q`, `status` (active/archived/all; staff only), `practice` (attempted/not_attempted), `page`, `page_size`. Staff rows include `usage` {attempts, candidates, avg_score}. |
+| GET | `/api/workspace/question-bank/{id}` | all | One question, with the caller's `my_practice` stats |
+| GET | `/api/workspace/question-bank/{id}/attempts` | all | The caller's own attempts at this question |
+| POST | `/api/workspace/question-bank/{id}/attempts` | all | Multipart: `answer_text`, or `client_transcript` (+ optional `audio`, transcribed on the server when an ASR provider is configured; never stored). Evaluated against expected concepts + model answer. 422 if under 3 words, 409 if archived. |
+| GET | `/api/workspace/question-bank/practice/summary` | all | The caller's totals, per-topic averages, 10 most recent attempts |
+| GET | `/api/workspace/performance` | all | The caller's performance (same shape as the staff endpoint) |
+| POST | `/api/workspace/question-bank` | admin | Create (topic, difficulty, category, question_text, expected_points, expected_answer, tags) |
+| PATCH | `/api/workspace/question-bank/{id}` | admin | Partial update; omitted fields are unchanged |
+| POST | `/api/workspace/question-bank/{id}/archive` · `/restore` | admin | Soft delete / undo |
+| DELETE | `/api/workspace/question-bank/{id}` | admin | 409 if the question has practice attempts (archive instead) |
+
+## Staff API: `/api/staff/*` (TypeScript API)
+
+Requires `reviewer` or `admin` (candidates get 403). **Reviewers are scoped to candidates assigned to them** in `reviewer_assignments`; any other candidate (and their resumes, interviews, notes) returns 404. Admins see everyone.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/overview` | staff | Scoped counts, review-status counts, needs-review list, recent interviews; admin also gets the latest audit entries |
+| GET | `/candidates` | staff | Directory. Filters: `q`, `skill`, `role`, `performance` (high/medium/low/none), `review_status`, `sort` |
+| GET | `/candidates/{id}` | staff | Profile, CV metadata + extracted data + claims, insights (labelled as suggestions), review status, reviewers, performance |
+| GET | `/candidates/{id}/resumes/{rid}/file` | staff | `Content-Disposition: inline` preview (PDF, or TXT/MD as text) with a sandboxing CSP; `?download=1` admin only. Audited (`cv_viewed` / `cv_downloaded`). |
+| GET | `/candidates/{id}/performance` · `/interviews` · `/practice` · `/activity` | staff | Built from real sessions, attempts and audit logs only |
+| GET / POST | `/candidates/{id}/notes` | staff | Internal notes; `kind` note/evaluation, optional 1–5 `ratings` |
+| DELETE | `/notes/{id}` | staff | Author or admin |
+| PUT | `/candidates/{id}/review-status` | staff | `not_reviewed`, `in_review`, `needs_practice`, `ready`, `shortlisted`, `rejected` |
+| GET | `/interviews` | staff | Mock + video interviews in scope; `type`, `status`, `q` |
+| GET | `/video-interviews/{id}/report` | staff | Read-only report and transcript (answer audio stays owner-only) |
+| GET | `/reports` | staff | `from`, `to` (YYYY-MM-DD), `role`; `format=csv` exports sessions (formula-injection safe) |
+| GET / POST | `/assignments` | admin | List reviewers + assignments / assign (`reviewer_id` must be a reviewer, `candidate_id` a candidate; 409 on duplicate) |
+| DELETE | `/assignments/{id}` | admin | Unassign |
+| GET | `/system` | admin | AI service, LLM, ASR and TTS configuration status. No secrets. |

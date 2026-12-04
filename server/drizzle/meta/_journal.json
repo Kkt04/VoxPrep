@@ -15,6 +15,13 @@
       "when": 1796364266486,
       "tag": "0001_live_video_interviews",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796369707420,
+      "tag": "0002_roles_reviews_practice",
+      "breakpoints": true
     }
   ]
 }

@@ -181,6 +181,7 @@ class GroqService:
         jd_summary: str,
         speech_summary: str,
         system_override: str | None = None,
+        reference_answer: str = "",
     ) -> AnswerEvaluationOut:
         system = system_override or (
             "You are an evidence-based interview evaluator. Grade strictly from the candidate's actual answer. "
@@ -198,7 +199,13 @@ class GroqService:
             f"MODE: {interview_mode} | TOPIC: {topic}\n"
             f"QUESTION: {question}\n"
             f"EXPECTED CONCEPTS: {expected_concepts}\n"
-            f"CANDIDATE ANSWER:\n{answer_text}\n\n"
+            + (
+                f"REFERENCE ANSWER (grading guide only; credit equivalent ideas in any wording, do not require "
+                f"matching phrases):\n{reference_answer}\n"
+                if reference_answer
+                else ""
+            )
+            + f"CANDIDATE ANSWER:\n{answer_text}\n\n"
             f"SPEECH DELIVERY METRICS (for communication context only): {speech_summary}\n"
             f"RESUME CONTEXT: {resume_summary or 'N/A'}\nJD CONTEXT: {jd_summary or 'N/A'}"
         )

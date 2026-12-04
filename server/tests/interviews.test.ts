@@ -12,6 +12,7 @@ import {
   interviewNotes,
   interviewSessions,
   interviewTurns,
+  reviewerAssignments,
   jobDescriptions,
   models,
   modelVersions,
@@ -153,7 +154,9 @@ describe("create + answer + complete end to end", () => {
     expect(audio.headers["content-disposition"]).toContain("answer1.wav");
     expect((await api().get(`/api/interviews/${sid}/turns/${first.id}/audio`).set(bob.h)).status).toBe(404);
     expect((await api().get(`/api/interviews/${sid}`).set(bob.h)).status).toBe(404);
-    // reviewers may replay others' audio
+    // reviewers may replay audio only for candidates assigned to them
+    expect((await api().get(`/api/interviews/${sid}/turns/${first.id}/audio`).set(reviewer.h)).status).toBe(404);
+    await db().insert(reviewerAssignments).values({ reviewerId: reviewer.id, candidateId: alice.id }).onConflictDoNothing();
     expect((await api().get(`/api/interviews/${sid}/turns/${first.id}/audio`).set(reviewer.h)).status).toBe(200);
     // no audio on unanswered turn
     expect((await api().get(`/api/interviews/${sid}/turns/${session.turns[1].id}/audio`).set(alice.h)).status).toBe(404);
@@ -380,6 +383,7 @@ describe("multi-mode, claims, replay studio, reviewer, compare", () => {
     const review = { human_review_score: 84.0, human_review_comment: "Good intuition on event loop blocking." };
     expect((await api().patch(`/api/interviews/${s1.id}/turns/${t1.id}/review`).set(alice.h).send(review)).status).toBe(403);
     expect((await api().patch(`/api/interviews/${s1.id}/turns/${t1.id}/review`).set(bob.h).send(review)).status).toBe(403);
+    await db().insert(reviewerAssignments).values({ reviewerId: reviewer.id, candidateId: alice.id }).onConflictDoNothing();
     const rev = await api().patch(`/api/interviews/${s1.id}/turns/${t1.id}/review`).set(reviewer.h).send(review);
     expect(rev.status).toBe(200);
     expect(rev.body).toEqual({ turn_id: t1.id, human_review_score: 84, human_review_comment: review.human_review_comment });

@@ -116,10 +116,15 @@ export const questionBank = pgTable(
     category: varchar("category", { length: 40 }).notNull().default("technical"),
     questionText: text("question_text").notNull(),
     expectedPoints: jsonb("expected_points").$type<string[]>().notNull().default([]),
+    /** Model answer written by an admin; used as evaluation context, shown to candidates only after they answer. */
+    expectedAnswer: text("expected_answer").notNull().default(""),
     tags: jsonb("tags").$type<string[]>().notNull().default([]),
     source: varchar("source", { length: 30 }).notNull().default("system"),
     createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+    /** Soft delete: archived questions are hidden from candidates but keep their attempt history. */
+    archivedAt: tsNullable("archived_at"),
     createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (t) => [
     index("ix_question_bank_topic").on(t.topic),

@@ -8,6 +8,8 @@ import { authRouter } from "./routes/auth.js";
 import { interviewsRouter } from "./routes/interviews.js";
 import { liveInterviewsRouter } from "./routes/liveInterviews.js";
 import { mlLabRouter } from "./routes/mlLab.js";
+import { staffRouter } from "./routes/staff.js";
+import { questionsRouter } from "./routes/questions.js";
 import { workspaceRouter } from "./routes/workspace.js";
 
 const DEV_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)(:\d+)?$/;
@@ -35,6 +37,8 @@ export function createApp() {
   });
 
   app.use("/api", authRouter());
+  app.use("/api/staff", staffRouter());
+  app.use("/api/workspace", questionsRouter());
   app.use("/api/workspace", workspaceRouter());
   app.use("/api/interviews", interviewsRouter());
   app.use("/api/live-interviews", liveInterviewsRouter());

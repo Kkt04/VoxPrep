@@ -561,23 +561,4 @@ describe("question bank", () => {
     expect((await api().get("/api/workspace/question-bank?page_size=101").set(alice.h)).status).toBe(422);
     expect((await api().get("/api/workspace/question-bank?page=0").set(alice.h)).status).toBe(422);
   });
-
-  it("creates custom items with validation", async () => {
-    const c = await api()
-      .post("/api/workspace/question-bank")
-      .set(alice.h)
-      .send({ topic: " Kafka ", difficulty: "hard", category: "system_design", question_text: "How do you guarantee ordering in Kafka?", tags: ["streaming", " "] });
-    expect(c.status).toBe(201);
-    expect(c.body).toMatchObject({ topic: "Kafka", source: "custom", tags: ["streaming"], expected_points: [] });
-    const found = await api().get("/api/workspace/question-bank?topic=Kafka").set(bob.h);
-    expect(found.body.items[0].id).toBe(c.body.id);
-    expect(found.body.topics).toContain("Kafka");
-
-    const badD = await api().post("/api/workspace/question-bank").set(alice.h).send({ topic: "Kafka", difficulty: "insane", question_text: "Long enough question?" });
-    expect(badD.status).toBe(422);
-    expect(badD.body.detail).toBe("difficulty must be easy, intermediate, or hard");
-    const badC = await api().post("/api/workspace/question-bank").set(alice.h).send({ topic: "Kafka", category: "trivia", question_text: "Long enough question?" });
-    expect(badC.body.detail).toBe("Invalid category");
-    expect((await api().post("/api/workspace/question-bank").set(alice.h).send({ topic: "K", question_text: "short" })).status).toBe(422);
-  });
 });

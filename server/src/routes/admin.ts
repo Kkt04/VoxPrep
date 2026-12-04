@@ -185,7 +185,7 @@ export function adminRouter() {
 
   r.get(
     "/admin/analytics",
-    ...staff,
+    ...adminOnly,
     ah(async (_req, res) => {
       const roleRows = await db().select({ role: users.role, n: count() }).from(users).groupBy(users.role);
       const byRole: Record<string, number> = { candidate: 0, reviewer: 0, admin: 0 };
@@ -251,7 +251,7 @@ export function adminRouter() {
 
   r.get(
     "/admin/users",
-    ...staff,
+    ...adminOnly,
     ah(async (req, res) => {
       const q = parse(UsersQuery, req.query);
       const conds: SQL[] = [];
@@ -483,7 +483,7 @@ export function adminRouter() {
 
   r.get(
     "/admin/interviews",
-    ...staff,
+    ...adminOnly,
     ah(async (_req, res) => {
       const rows = await db()
         .select({ s: interviewSessions, candidateName: users.name })

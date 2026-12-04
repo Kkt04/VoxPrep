@@ -125,6 +125,8 @@ export interface EvaluateReq {
   expected_concepts: string[];
   resume_summary: string;
   jd_summary: string;
+  /** Admin-written model answer; grading context only (conceptual match, not wording). */
+  reference_answer?: string;
   allow_followup: boolean;
   prompt: PromptRef;
 }

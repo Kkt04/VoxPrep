@@ -15,6 +15,7 @@ import {
   modelVersions,
 } from "../db/schema/index.js";
 import type { AuthUser } from "../lib/auth.js";
+import { isAssigned } from "../lib/access.js";
 import { HttpError, iso, round } from "../lib/http.js";
 import { assertInStorage } from "../lib/storage.js";
 import { ai } from "./aiClient.js";
@@ -70,14 +71,17 @@ export async function registeredAsrConfig(provider: string, tx?: Tx): Promise<{ 
   return { cfg: { ...(row.config ?? {}) }, label: `${provider}#v${row.id}`.slice(0, 40) };
 }
 
-/** 404 unless the user owns the session (reviewers/admins may read others' sessions where allowed). */
+/**
+ * 404 unless the user owns the session. Where allowed (allowReviewer), admins may read any session and reviewers
+ * only sessions of candidates assigned to them (reviewer_assignments).
+ */
 export async function getSessionFor(user: AuthUser, sessionId: number, allowReviewer = false, tx?: Tx): Promise<SessionRow> {
   const [s] = await (tx ?? db()).select().from(interviewSessions).where(eq(interviewSessions.id, sessionId)).limit(1);
   if (!s) throw new HttpError(404, "Interview session not found");
-  if (s.userId !== user.id && !(allowReviewer && (user.role === "reviewer" || user.role === "admin"))) {
-    throw new HttpError(404, "Interview session not found");
-  }
-  return s;
+  if (s.userId === user.id) return s;
+  if (allowReviewer && user.role === "admin") return s;
+  if (allowReviewer && user.role === "reviewer" && (await isAssigned(user.id, s.userId, tx))) return s;
+  throw new HttpError(404, "Interview session not found");
 }
 
 export async function sessionTurns(sessionId: number, tx?: Tx): Promise<TurnRow[]> {

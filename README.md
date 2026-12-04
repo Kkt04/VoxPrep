@@ -57,12 +57,50 @@ The existing pages work on either API. The **AI video interview only exists on t
 | **Evidence-based feedback** | 8 rubric scores (0–10), covered / missing / incorrect concepts, verbatim transcript evidence, an explanation of the gap, and a suggested stronger answer. |
 | **Replay studio** | WaveSurfer.js waveform with speed control, click-a-sentence-to-seek transcript, filler/pause/audio-issue markers, timestamped notes, bookmarks, and "mark for revision". |
 | **Preparation plan** | A 3–14 day plan built from the assessment, resume, JD gaps and weak interview topics. Tasks can be completed, skipped, flagged or rescheduled, and the plan offers to regenerate as new results arrive. |
+| **Practice questions** | Browse the admin-curated question bank (search, topic, difficulty, category, attempted / not attempted), answer by typing or dictating, and get scored against the question's expected concepts and model answer: conceptual coverage, not exact wording. Expected concepts and the model answer are revealed only after your first answer. Retry as often as you like; every attempt is kept. Candidates cannot create or edit questions. |
 | **Progress & comparison** | Trends (content vs delivery, topics, pace and fillers), weakness recurrence, interview-vs-interview comparison per rubric dimension, and first-vs-latest attempts at the same question. |
 
-### As a reviewer or ML engineer
+### As a reviewer
+
+Reviewers see **only the candidates an admin has assigned to them**. This is enforced by the API, not just hidden in the UI: an unassigned candidate returns 404.
 
 | Feature | What it does |
 |---|---|
+| **Overview** | Assigned candidates, completed and in-progress interviews, average score, who still needs a review decision, recent interviews. Every number links to the records behind it. |
+| **Candidates** | Searchable directory (name, email, skill, target role, performance band, review status) showing profile completion, CV status, interview count, latest score and last activity. |
+| **Candidate profile** | Tabs for overview, CV (inline PDF/text preview, extracted skills, projects and experience, CV claims), performance charts, interviews, practice answers with AI feedback, activity, and notes. CV-derived facts and VoxPrep's own suggestions are shown separately; suggestions are never presented as qualifications. |
+| **Notes & review status** | Internal comments and structured evaluations (1–5 ratings), plus a review status per candidate (not reviewed → in review → needs practice / interview ready / shortlisted / not progressing). Candidates never see these. |
+| **Interviews** | Every mock and AI video interview in scope, with type, date, duration, status, score and reviewer. Opens the transcript, answers and AI feedback. Answer audio from video interviews stays owner-only. |
+| **Question bank (read-only)** | Every question with usage stats: attempts, distinct candidates, average score. |
+| **Reports & Analytics** | Weekly activity, completion rate, average scores, results by interview type, topic and difficulty, transcription accuracy where a verified reference exists. Date and role filters, CSV export. |
+
+### As an admin
+
+Everything a reviewer can do, for **all** candidates, plus:
+
+| Feature | What it does |
+|---|---|
+| **Question bank management** | Create, edit, archive, restore and delete questions; set topic, category, difficulty, expected concepts and a model answer. Archived questions disappear for candidates but keep their attempt history; a question with attempts can only be archived, not deleted. |
+| **Users & Settings** | Users and roles (role changes sign the user out), reviewer ↔ candidate assignments, AI-service configuration status (configured or not; keys are never sent to the browser), application settings, and the audit log. |
+| **CV download** | Admins can download the original CV file; reviewers get the inline preview only. CV views and downloads are audited. |
+
+### Access control
+
+| Action | Candidate | Reviewer | Admin |
+|---|---|---|---|
+| Practise questions, see own feedback and progress | ✅ own | – | – |
+| Create / edit / archive / delete questions | ❌ | ❌ (read-only with usage stats) | ✅ |
+| See a candidate's profile, CV, interviews, practice, notes | own data only (no notes) | assigned candidates only | all |
+| Download a CV file | own (workspace) | ❌ preview only | ✅ |
+| Add notes, set review status | ❌ | assigned candidates | all |
+| Reports & analytics | ❌ | scoped to assigned candidates | all |
+| Users, roles, assignments, settings, audit log | ❌ | ❌ | ✅ |
+
+Every row is checked by the API (`server/src/lib/access.ts`, `requireRoles`) and covered by tests in `server/tests/staff.test.ts`, `questions.test.ts` and `admin.test.ts`.
+
+> **Removed from the UI:** the Speech & Audio QA workspace, the ML Evaluation Lab (models and experiments), Blind A/B Review and Interviewer QA pages are no longer in any role's navigation. Their server endpoints remain because the interview pipeline still uses the prompt registry and registered ASR configurations they manage.
+
+---|---|
 | **Dataset manager** | Upload audio with human-verified reference transcripts. Includes SHA-256 duplicate detection, corrupt-file rejection, dataset versioning and CSV export. |
 | **ASR benchmarking** | Run two genuinely different engines (faster-whisper and Vosk) on the same frozen dataset version and compare WER, CER, latency and failures. |
 | **Regression testing** | Compare a candidate model with a baseline using a paired bootstrap 95% confidence interval. With fewer than 5 paired samples it returns "insufficient data" instead of a verdict. |
@@ -138,7 +176,7 @@ flowchart LR
 voxprep-ai/
 ├── frontend/                 Next.js web app
 │   └── src/
-│       ├── app/              pages: landing, auth, dashboard, workspace/*, interviews, speech-lab, ml-lab/*, admin
+│       ├── app/              pages: landing, auth, dashboard, workspace/*, interviews, admin/* (staff)
 │       ├── components/       ui/ (design system), landing/, interviews/, audio/, layout/, providers/
 │       └── lib/api/          typed API client (one function per endpoint)
 ├── server/                   NEW TypeScript API (Drizzle + PostgreSQL)
@@ -258,7 +296,7 @@ All settings live in the root `.env` (template: [`.env.example`](.env.example)).
 
 ## Database: PostgreSQL + Drizzle
 
-The schema lives in [`server/src/db/schema/`](server/src/db/schema): 30 tables with foreign keys, indexes, unique constraints and CHECK constraints (for example, a role must be `candidate`, `reviewer` or `admin`, and scores must be 0–100). Full entity map: [`docs/DATABASE.md`](docs/DATABASE.md).
+The schema lives in [`server/src/db/schema/`](server/src/db/schema): 34 tables with foreign keys, indexes, unique constraints and CHECK constraints (for example, a role must be `candidate`, `reviewer` or `admin`, and scores must be 0–100). Full entity map: [`docs/DATABASE.md`](docs/DATABASE.md).
 
 ```bash
 cd server
@@ -276,6 +314,8 @@ npm run db:push                           # development only, never in productio
 npm run db:import-sqlite -- ../backend/voxprep.db           # dry run: shows what would be imported
 npm run db:import-sqlite -- ../backend/voxprep.db --apply   # import into an empty, migrated database
 ```
+
+Migration `0002_roles_reviews_practice` (additive, no data rewritten) adds `practice_attempts`, `reviewer_assignments`, `candidate_reviews` and `candidate_notes`, plus `expected_answer`, `archived_at` and `updated_at` on `question_bank`.
 
 Migrations are forward-only. Take a `pg_dump` before migrating a production database, and undo a change with a new migration.
 
@@ -341,10 +381,11 @@ Latest results:
 
 | Suite | Result | What is real vs mocked |
 |---|---|---|
-| `server/` | **103 passed** (9 live tests skipped) | Real PostgreSQL 17 with a fresh migrated database per test file; the AI service is a documented test double |
-| `ai-service/` | **95 passed** (5 skipped: live or optional engines) | Real audio analysis, VAD, JiWER and PDF parsing; Groq mocked via `httpx.MockTransport` |
+| `server/` | **115 passed** (9 live tests skipped). Includes role/assignment authorization suites (`staff.test.ts`, `questions.test.ts`) | Real PostgreSQL 17 with a fresh migrated database per test file; the AI service is a documented test double |
+| `ai-service/` | **97 passed** (5 skipped: live or optional engines) | Real audio analysis, VAD, JiWER and PDF parsing; Groq mocked via `httpx.MockTransport` |
 | `backend/` | **48 passed** | SQLite; Groq mocked |
 | `frontend/` | **14 passed**, type check and production build clean | Unit tests: API client contract, WAV encoding, the voice-activity detector |
+| Browser run, roles (manual, not in CI) | Candidate: no staff or Speech/ML items in the nav, no question-create UI, practice answer → feedback → concepts revealed, staff URL shows a no-access page. Admin: overview, assigning a reviewer, directory search, CV preview + download, creating a question, reports, every admin tab. Reviewer (dark theme): sees only the assigned candidate, CV preview without download, note + review status, read-only question bank, admin page blocked. No console errors. | Throwaway database and accounts, removed afterwards |
 | Browser run (manual, not in CI) | Dashboard, setup, lobby, greeting, VAD end-of-turn, typed answer with follow-up, pause/resume, reload recovery, report, dark theme and mobile all passed, with no console errors | Real Chrome, server, PostgreSQL and ai-service (rule-based, no keys); synthetic mic and camera injected because headless Chrome's fake devices are silent |
 
 Live tests (no mocks) are opt-in:
@@ -374,6 +415,8 @@ None of these are required to run the app.
 ## Known limitations
 
 - **Migration not finished:** the legacy `backend/` still exists. The AI video interview needs the new TypeScript API.
+- **Reviewer access to mock-interview audio:** assigned reviewers can replay mock-interview answer audio (as before, now limited to assigned candidates). AI video interview audio stays owner-only.
+- **CV extraction is heuristic** without an LLM: extracted skills and experience can be incomplete and are labelled "not verified".
 - **Video interview on the legacy API:** not available; the pages show a setup notice. Video-interview results do not yet feed the dashboard's legacy "Interviews completed" and trend cards (they appear in their own dashboard card).
 - **Turn-based speech:** answers are transcribed after each turn, not streamed, so expect a pause of a few seconds while Ava "thinks". You can't interrupt Ava while she speaks (use Pause or Repeat).
 - **Synchronous ASR:** transcription runs inside the request (no job queue yet), so long recordings make the request wait.

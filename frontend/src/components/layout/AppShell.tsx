@@ -6,12 +6,9 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   AudioWaveform,
   BookOpen,
-  Bot,
   CalendarCheck,
   ClipboardCheck,
-  EyeOff,
   FileSearch,
-  FlaskConical,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -20,15 +17,18 @@ import {
   PanelLeftOpen,
   Plus,
   ShieldCheck,
+  ShieldAlert,
+  Users,
+  BarChart3,
   TrendingUp,
   UserCircle2,
   Video,
   X,
 } from "lucide-react";
 import { StartInterviewModal } from "@/components/interviews/StartInterviewModal";
-import { useAuth } from "@/components/providers/AuthProvider";
+import { getDefaultRouteForRole, useAuth } from "@/components/providers/AuthProvider";
 import { ThemeToggle } from "@/components/providers/ThemeProvider";
-import { Button, Skeleton } from "@/components/ui/Primitives";
+import { Button, ButtonLink, EmptyState, Skeleton } from "@/components/ui/Primitives";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -44,38 +44,55 @@ interface NavGroup {
   items: NavItem[];
 }
 
+const CANDIDATE: Array<"candidate"> = ["candidate"];
+const STAFF: Array<"reviewer" | "admin"> = ["reviewer", "admin"];
+
+/** Each role gets its own navigation; nothing is shown that the role cannot use. */
 const NAV_GROUPS: NavGroup[] = [
   {
     title: "Workspace",
     items: [
-      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/workspace/assessment", label: "Readiness Assessment", icon: ClipboardCheck },
-      { href: "/workspace/profile", label: "Profile, Resume & JD", icon: UserCircle2 },
-      { href: "/workspace/claims", label: "Resume Claims", icon: FileSearch },
-      { href: "/interviews/video", label: "AI Video Interview", icon: Video, badge: "Live" },
-      { href: "/interviews", label: "Mock Interviews", icon: Mic },
-      { href: "/workspace/question-bank", label: "Question Bank", icon: BookOpen },
-      { href: "/workspace/plan", label: "Preparation Plan", icon: CalendarCheck },
-      { href: "/workspace/progress", label: "My Progress", icon: TrendingUp },
+      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: CANDIDATE },
+      { href: "/workspace/assessment", label: "Readiness Assessment", icon: ClipboardCheck, roles: CANDIDATE },
+      { href: "/workspace/profile", label: "Profile, Resume & JD", icon: UserCircle2, roles: CANDIDATE },
+      { href: "/workspace/claims", label: "Resume Claims", icon: FileSearch, roles: CANDIDATE },
+      { href: "/interviews/video", label: "AI Video Interview", icon: Video, badge: "Live", roles: CANDIDATE },
+      { href: "/interviews", label: "Mock Interviews", icon: Mic, roles: CANDIDATE },
+      { href: "/workspace/question-bank", label: "Practice Questions", icon: BookOpen, roles: CANDIDATE },
+      { href: "/workspace/plan", label: "Preparation Plan", icon: CalendarCheck, roles: CANDIDATE },
+      { href: "/workspace/progress", label: "My Progress", icon: TrendingUp, roles: CANDIDATE },
     ],
   },
   {
-    title: "Speech Intelligence",
-    items: [{ href: "/speech-lab", label: "Speech & Audio QA", icon: AudioWaveform }],
-  },
-  {
-    title: "ML Evaluation Lab",
+    title: "Review",
     items: [
-      { href: "/ml-lab", label: "Models & Experiments", icon: FlaskConical, roles: ["reviewer", "admin"] },
-      { href: "/ml-lab/blind-eval", label: "Blind A/B Review", icon: EyeOff, roles: ["reviewer", "admin"] },
-      { href: "/ml-lab/interviewer-qa", label: "Interviewer QA", icon: Bot, roles: ["reviewer", "admin"] },
+      { href: "/admin", label: "Overview", icon: LayoutDashboard, roles: STAFF },
+      { href: "/admin/candidates", label: "Candidates", icon: Users, roles: STAFF },
+      { href: "/admin/interviews", label: "Interviews", icon: Video, roles: STAFF },
+      { href: "/admin/questions", label: "Question Bank", icon: BookOpen, roles: STAFF },
+      { href: "/admin/reports", label: "Reports & Analytics", icon: BarChart3, roles: STAFF },
     ],
   },
   {
     title: "Administration",
-    items: [{ href: "/admin", label: "Reports & Admin", icon: ShieldCheck, roles: ["reviewer", "admin"] }],
+    items: [{ href: "/admin/administration", label: "Users & Settings", icon: ShieldCheck, roles: ["admin"] }],
   },
 ];
+
+/**
+ * Which roles may open a route (longest prefix wins). This only decides what the UI renders; every API behind
+ * these pages checks the role (and, for reviewers, the candidate assignment) on the server.
+ */
+const ROUTE_ROLES: Array<[string, Array<"candidate" | "reviewer" | "admin">]> = [
+  ["/admin/administration", ["admin"]],
+  ["/admin", STAFF],
+  ["/dashboard", CANDIDATE],
+  ["/workspace", CANDIDATE],
+  ["/interviews/video", CANDIDATE],
+];
+function allowedRoles(pathname: string) {
+  return ROUTE_ROLES.filter(([p]) => pathname === p || pathname.startsWith(`${p}/`)).sort((a, b) => b[0].length - a[0].length)[0]?.[1];
+}
 
 const ROUTE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
@@ -86,12 +103,13 @@ const ROUTE_TITLES: Record<string, string> = {
   "/interviews/video": "AI Video Interview",
   "/interviews": "Mock Interviews",
   "/workspace/profile": "Profile, Resume & JD",
-  "/workspace/question-bank": "Question Bank",
-  "/speech-lab": "Speech & Audio QA",
-  "/ml-lab/blind-eval": "Blind A/B Review",
-  "/ml-lab/interviewer-qa": "Interviewer QA",
-  "/ml-lab": "ML Evaluation Lab",
-  "/admin": "Reports & Administration",
+  "/workspace/question-bank": "Practice Questions",
+  "/admin/candidates": "Candidates",
+  "/admin/interviews": "Interviews",
+  "/admin/questions": "Question Bank",
+  "/admin/reports": "Reports & Analytics",
+  "/admin/administration": "Users & Settings",
+  "/admin": "Overview",
 };
 
 const ALL_HREFS = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href));
@@ -169,6 +187,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!user) return null;
 
   const current = activeHref(pathname);
+  const isCandidate = user.role === "candidate";
+  const roles = allowedRoles(pathname);
+  const forbidden = !!roles && !roles.includes(user.role);
   const pageTitle =
     Object.entries(ROUTE_TITLES).find(([route]) => pathname === route || pathname.startsWith(`${route}/`))?.[1] || "VoxPrep";
 
@@ -177,7 +198,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex h-full flex-col">
         <div className={cn("flex h-14 shrink-0 items-center px-4", compact ? "justify-center" : "justify-between")}>
-          <Link href="/dashboard" aria-label="VoxPrep dashboard" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+          <Link href={getDefaultRouteForRole(user.role)} aria-label="VoxPrep home" className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
             <Logo compact={compact} />
           </Link>
           {!isMobile && !compact && (
@@ -326,6 +347,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />
+            {isCandidate && (<>
             <Link
               href="/interviews/video"
               className="hidden h-8 items-center gap-1.5 rounded-control border border-accent/50 bg-accent-soft px-3 text-xs font-medium text-accent-ink transition-all hover:-translate-y-px hover:border-accent hover:bg-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 md:inline-flex"
@@ -337,13 +359,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Plus className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">New interview</span>
             </Button>
+            </>)}
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          {forbidden ? (
+            <EmptyState
+              icon={<ShieldAlert className="h-5 w-5" />}
+              title="This page isn't part of your workspace"
+              description={`Your role (${user.role}) doesn't have access to this page.`}
+              action={<ButtonLink href={getDefaultRouteForRole(user.role)} size="sm" variant="secondary">Go to your home page</ButtonLink>}
+            />
+          ) : (
+            children
+          )}
+        </main>
       </div>
 
-      <StartInterviewModal open={quickInterviewOpen} onClose={() => setQuickInterviewOpen(false)} />
+      {isCandidate && <StartInterviewModal open={quickInterviewOpen} onClose={() => setQuickInterviewOpen(false)} />}
     </div>
   );
 }

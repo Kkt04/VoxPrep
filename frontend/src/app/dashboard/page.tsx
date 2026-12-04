@@ -513,7 +513,7 @@ export default function DashboardPage() {
                 suffix=" WPM"
                 sub="Clear range: 115–160 WPM"
                 icon={<AudioWaveform className="h-4 w-4" />}
-                href="/speech-lab"
+                href="/workspace/progress"
                 tip="Words per minute across recorded answers. Very fast or very slow speech is harder to follow."
               />
               <StatCard
@@ -523,7 +523,7 @@ export default function DashboardPage() {
                 sub={`Audio quality: ${data.speech_snapshot.audio_quality_status === "no_audio" ? "No audio yet" : data.speech_snapshot.audio_quality_status}`}
                 icon={<Mic className="h-4 w-4" />}
                 tone="neutral"
-                href="/speech-lab"
+                href="/workspace/progress"
               />
               <StatCard
                 label="Verified Transcription"
@@ -532,7 +532,7 @@ export default function DashboardPage() {
                 sub={data.speech_snapshot.has_verified_reference ? `Mean WER: ${data.speech_snapshot.avg_wer}` : "Requires a verified reference transcript"}
                 icon={<Gauge className="h-4 w-4" />}
                 tone="neutral"
-                href="/speech-lab"
+                href="/workspace/progress"
                 tip="Shown only when you supplied a human-verified reference transcript; otherwise accuracy cannot be measured honestly."
               />
             </div>
@@ -714,8 +714,8 @@ export default function DashboardPage() {
                     title="No speech metrics yet"
                     description="Record spoken answers to chart pace and filler trends."
                     action={
-                      <ButtonLink href="/speech-lab" size="sm" variant="secondary">
-                        Open Speech Lab
+                      <ButtonLink href="/interviews/video" size="sm" variant="secondary">
+                        Start a spoken interview
                       </ButtonLink>
                     }
                   />

@@ -178,3 +178,22 @@ def test_report_empty_and_mocked(client, auth, mock_groq):
 def test_report_no_turns(client, auth):
     j = client.post("/v1/llm/report", json={"title": "S", "target_role": "R", "turns": [], "prompt": {"version": "r1"}}, headers=auth).json()
     assert j["skill_scores"] == {} and j["strengths"] == []
+
+
+def test_reference_answer_reaches_the_llm_as_grading_guide(client, auth, mock_groq):
+    mock_groq["payload"] = {"technical_score": 60, "communication_score": 60, "overall_score": 60, "rubric_scores": RUBRIC, "feedback": "x"}
+    ref = "Indexes trade write cost and storage for faster reads; B-tree by default."
+    client.post("/v1/llm/evaluate", json=_eval_body(reference_answer=ref), headers=auth)
+    user_msg = mock_groq["requests"][0]["messages"][1]["content"]
+    assert "REFERENCE ANSWER" in user_msg and ref in user_msg and "do not require matching phrases" in user_msg
+    # absent reference answer: no section at all
+    client.post("/v1/llm/evaluate", json=_eval_body(), headers=auth)
+    assert "REFERENCE ANSWER" not in mock_groq["requests"][1]["messages"][1]["content"]
+
+
+def test_fallback_without_concepts_grades_against_reference_answer_terms(client, auth):
+    ref = "Use a partition key so related events land in one partition; ordering is per partition only."
+    with_ref = client.post("/v1/llm/evaluate", json=_eval_body(question="How do you keep Kafka ordering?", topic="Kafka", expected_concepts=[],
+                                                                answer_text="I route events with a partition key so each partition keeps ordering.", reference_answer=ref), headers=auth).json()
+    assert with_ref["evaluation_mode"] == "heuristic_fallback"
+    assert any("partition" in c for c in with_ref["correct_concepts"])

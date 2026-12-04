@@ -72,6 +72,9 @@ class EvaluateIn(BaseModel):
     expected_concepts: list[str] = []
     resume_summary: str = ""
     jd_summary: str = ""
+    # Optional admin-written model answer (question bank). Used as grading context: the candidate is judged on
+    # conceptual equivalence, never on matching its wording.
+    reference_answer: str = ""
     allow_followup: bool = True
     prompt: PromptRef = PromptRef()
 
@@ -136,6 +139,7 @@ def evaluate(body: EvaluateIn):
         jd_summary=body.jd_summary,
         allow_followup=body.allow_followup,
         prompt=body.prompt.model_dump(),
+        reference_answer=body.reference_answer,
     )
 
 

@@ -41,12 +41,18 @@ Existing tables were reused instead of being duplicated.
 | InterviewerQATests | `interviewer_qa_tests` |
 | RegressionReports | `regression_reports` |
 | ActivityLogs / AuditLogs | `audit_logs` (indexed by user, action, created_at) |
+| PracticeAttempts | `practice_attempts` (user → question; scores CHECK 0–100; source typed/audio; evaluator mode recorded) |
+| ReviewerAssignments (candidate) | `reviewer_assignments` (unique reviewer+candidate; CHECK reviewer ≠ candidate). Distinct from `qa_assignments`, which assign datasets. |
+| CandidateReviews | `candidate_reviews` (one row per candidate; status CHECK) |
+| CandidateNotes | `candidate_notes` (kind note/evaluation, ratings JSON; internal only) |
 | (additional) | `blind_evaluations` (unique experiment+reviewer+sample, choice and rating CHECKs), `question_bank`, `app_settings` |
 
 ## Referential actions
 
 - **User-owned data cascades on user delete:** profile, resumes, claims, JDs, assessments, plans, sessions, turns, notes, bookmarks.
 - **ML-lab history is protected (`RESTRICT`):** datasets, experiments and regression reports referencing a user or model version block deletion.
+- **Review data cascades with the candidate or reviewer:** practice attempts, assignments, review status and notes. `assigned_by` / `updated_by` use `SET NULL`.
+- **Question history is kept:** questions are archived (`question_bank.archived_at`), not deleted, once they have attempts; the API refuses a hard delete in that case.
 - **Optional links use `SET NULL`:** a session's resume/JD, a reviewer id, a prompt version on a QA test.
 
 ## Migrations (Drizzle Kit)

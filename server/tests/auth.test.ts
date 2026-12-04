@@ -15,11 +15,11 @@ beforeAll(async () => {
 afterAll(teardownTestDb);
 
 describe("database connection, schema and migrations", () => {
-  it("connects to PostgreSQL and has all 30 tables from the Drizzle migrations", async () => {
+  it("connects to PostgreSQL and has all 34 tables from the Drizzle migrations", async () => {
     const v = await db().execute(sql`select version() as v`);
     expect(String(v.rows[0].v)).toMatch(/^PostgreSQL/);
     const t = await db().execute(sql`select count(*)::int as n from information_schema.tables where table_schema = 'public'`);
-    expect(t.rows[0].n).toBe(30);
+    expect(t.rows[0].n).toBe(34);
     const m = await db().execute(sql`select count(*)::int as n from drizzle.__drizzle_migrations`);
     expect(m.rows[0].n).toBeGreaterThanOrEqual(1);
   });

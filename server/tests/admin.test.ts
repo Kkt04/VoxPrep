@@ -54,10 +54,11 @@ describe("RBAC", () => {
     expect((await api().get("/api/admin/analytics")).status).toBe(401);
   });
 
-  it("reviewer may read analytics/users/interviews/assignments but not admin-only endpoints", async () => {
-    for (const p of ["/api/admin/analytics", "/api/admin/users", "/api/admin/interviews", "/api/qa/assignments"]) {
-      expect((await api().get(p).set(reviewer.h)).status, p).toBe(200);
+  it("reviewers cannot read global analytics, the user list or every interview (they get scoped /api/staff views)", async () => {
+    for (const p of ["/api/admin/analytics", "/api/admin/users", "/api/admin/interviews"]) {
+      expect((await api().get(p).set(reviewer.h)).status, p).toBe(403);
     }
+    expect((await api().get("/api/qa/assignments").set(reviewer.h)).status).toBe(200);
     expect((await api().get("/api/admin/settings").set(reviewer.h)).status).toBe(403);
     expect((await api().put("/api/admin/settings").set(reviewer.h).send({ settings: {} })).status).toBe(403);
     expect((await api().get("/api/admin/audit-logs").set(reviewer.h)).status).toBe(403);
@@ -312,8 +313,8 @@ describe("settings", () => {
 });
 
 describe("admin interviews", () => {
-  it("lists recent interviews with candidate names", async () => {
-    const r = await api().get("/api/admin/interviews").set(reviewer.h);
+  it("lists recent interviews with candidate names (admin only)", async () => {
+    const r = await api().get("/api/admin/interviews").set(admin.h);
     expect(r.status).toBe(200);
     expect(r.body.length).toBeGreaterThanOrEqual(2);
     expect(r.body[0]).toEqual({

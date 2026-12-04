@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, GitCompare, LineChart as LineIcon, Minus, PlayCircle, TrendingUp } from "lucide-react";
+import { BookOpen, LayoutGrid, ArrowDownRight, ArrowUpRight, GitCompare, LineChart as LineIcon, Minus, PlayCircle, TrendingUp } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -21,6 +21,9 @@ import { AppShell } from "@/components/layout/AppShell";
 import { useToast } from "@/components/providers/ToastProvider";
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Input, Select, Skeleton, Tabs, ButtonLink } from "@/components/ui/Primitives";
 import { interviewsApi, workspaceApi } from "@/lib/api/modules";
+import { PerformanceView } from "@/components/performance/PerformanceView";
+import { questionsApi, type PracticeSummary } from "@/lib/api/questions";
+import { staffApi, type Performance } from "@/lib/api/staff";
 import type { InterviewSessionSummary } from "@/lib/api/types";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
 
@@ -48,7 +51,7 @@ const RUBRIC_LABELS: Record<string, string> = {
 };
 
 export default function ProgressPage() {
-  const [tab, setTab] = useState("trends");
+  const [tab, setTab] = useState("overview");
   return (
     <AppShell>
       <div className="space-y-5">
@@ -56,24 +59,102 @@ export default function ProgressPage() {
           <div>
             <h1 className="text-xl font-semibold tracking-tight text-content-primary">My Progress</h1>
             <p className="mt-1 text-xs text-content-muted">
-              Every number here is calculated from your evaluated interview answers. Content and speech delivery are tracked separately.
+              Every number here is calculated from your evaluated interview answers and practice attempts. Content and speech delivery are tracked separately.
             </p>
           </div>
           <Tabs
             active={tab}
             onChange={setTab}
             tabs={[
+              { id: "overview", label: "Overview", icon: <LayoutGrid className="h-3.5 w-3.5" /> },
               { id: "trends", label: "Trends", icon: <LineIcon className="h-3.5 w-3.5" /> },
               { id: "compare", label: "Compare interviews", icon: <GitCompare className="h-3.5 w-3.5" /> },
               { id: "attempts", label: "Question attempts", icon: <TrendingUp className="h-3.5 w-3.5" /> },
             ]}
           />
         </div>
+        {tab === "overview" && <OverviewTab />}
         {tab === "trends" && <TrendsTab />}
         {tab === "compare" && <CompareTab />}
         {tab === "attempts" && <AttemptsTab />}
       </div>
     </AppShell>
+  );
+}
+
+function OverviewTab() {
+  const [perf, setPerf] = useState<Performance | null>(null);
+  const [practice, setPractice] = useState<PracticeSummary | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [p, s] = await Promise.all([staffApi.myPerformance(), questionsApi.summary()]);
+      setPerf(p);
+      setPractice(s);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load your performance");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (loading)
+    return (
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-24" />
+          ))}
+        </div>
+        <Skeleton className="h-72" />
+      </div>
+    );
+  if (error || !perf) return <ErrorState message={error ?? "No data"} onRetry={load} />;
+  return (
+    <div className="space-y-5">
+      <PerformanceView perf={perf} subject="you" />
+      <Card>
+        <CardHeader
+          title="Recent practice"
+          description={practice?.total_attempts ? `${practice.total_attempts} answers across ${practice.questions_attempted} questions` : "Your latest practice answers"}
+          action={
+            <ButtonLink href="/workspace/question-bank" size="sm" variant="secondary">
+              Practice questions
+            </ButtonLink>
+          }
+        />
+        {!practice?.recent.length ? (
+          <div className="p-5">
+            <EmptyState icon={<BookOpen className="h-5 w-5" />} title="No practice yet" description="Pick a question, answer it, and your feedback history shows up here." />
+          </div>
+        ) : (
+          <ul className="divide-y divide-borderc">
+            {practice.recent.map((a) => (
+              <li key={a.id}>
+                <Link
+                  href={`/workspace/question-bank?question=${a.question_id}`}
+                  className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-content-primary">{a.question_text}</p>
+                    <p className="text-xs text-content-muted">
+                      {a.topic} · {a.difficulty} · {formatDateTime(a.created_at)}
+                    </p>
+                  </div>
+                  <Badge tone={a.overall_score >= 75 ? "success" : a.overall_score >= 55 ? "accent" : "warning"}>{Math.round(a.overall_score)}/100</Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
   );
 }
 

@@ -206,6 +206,7 @@ def evaluate_turn_answer(
     jd_summary: str = "",
     allow_followup: bool = True,
     prompt: dict | None = None,
+    reference_answer: str = "",
 ) -> dict:
     """Evidence-based evaluation across 8 rubric dimensions + anti-hallucination concept check.
 
@@ -239,6 +240,7 @@ def evaluate_turn_answer(
                 jd_summary=(jd_summary or "")[:2000],
                 speech_summary=speech_summary,
                 system_override=sys_prompt,
+                reference_answer=(reference_answer or "")[:3000],
             )
             data = res.model_dump()
             # Guard: never mark a concept missing if its terms explicitly appear in candidate answer
@@ -274,7 +276,9 @@ def evaluate_turn_answer(
                 missing_concepts.append(pt)
         concept_ratio = len(correct_concepts) / len(expected_points)
     else:
-        q_terms = _extract_key_terms(f"{topic} {question}")[:8]
+        # With an admin reference answer, its key terms are a better target than the question's own words.
+        q_terms = _extract_key_terms(reference_answer)[:8] if reference_answer else []
+        q_terms = q_terms or _extract_key_terms(f"{topic} {question}")[:8]
         correct_concepts = [t for t in q_terms if t in ans_lower]
         missing_concepts = [t for t in q_terms if t not in ans_lower][:4]
         concept_ratio = len(correct_concepts) / max(len(q_terms), 1)
