@@ -37,6 +37,10 @@ class Settings:
     groq_api_key: str = field(default_factory=lambda: os.getenv("GROQ_API_KEY", ""))
     groq_model: str = field(default_factory=lambda: os.getenv("GROQ_MODEL", ""))
     groq_base_url: str = field(default_factory=lambda: os.getenv("GROQ_BASE_URL", "") or "https://api.groq.com/openai/v1")
+    # Optional speech models on the same Groq account. Each is enabled only when its model id is set.
+    groq_asr_model: str = field(default_factory=lambda: os.getenv("GROQ_ASR_MODEL", ""))   # e.g. a Whisper model id
+    groq_tts_model: str = field(default_factory=lambda: os.getenv("GROQ_TTS_MODEL", ""))
+    groq_tts_voice: str = field(default_factory=lambda: os.getenv("GROQ_TTS_VOICE", ""))
     # Mock ASR is for tests/demo only and is always labelled "mock" in results.
     allow_mock_asr: bool = field(default_factory=lambda: os.getenv("ALLOW_MOCK_ASR", "0") == "1")
     max_upload_mb: int = field(default_factory=lambda: _int("MAX_UPLOAD_MB", 25))

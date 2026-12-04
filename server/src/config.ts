@@ -22,6 +22,10 @@ export interface AppConfig {
   rateLimitEnabled: boolean;
   maxFailedLogins: number;
   maxRegistrationsPerHour: number;
+  /** ASR for live video interviews: auto | groq_whisper | faster_whisper | browser. */
+  liveAsrProvider: string;
+  /** Days consented interview audio is kept after the interview ends. */
+  liveRecordingRetentionDays: number;
 }
 
 export function loadConfig(): AppConfig {
@@ -51,6 +55,8 @@ export function loadConfig(): AppConfig {
     rateLimitEnabled: process.env.RATE_LIMIT_ENABLED !== "0",
     maxFailedLogins: int("AUTH_MAX_FAILED_LOGINS", 8),
     maxRegistrationsPerHour: int("AUTH_MAX_REGISTRATIONS_PER_HOUR", 30),
+    liveAsrProvider: (process.env.LIVE_ASR_PROVIDER ?? "auto").trim().toLowerCase() || "auto",
+    liveRecordingRetentionDays: Math.max(1, int("LIVE_RECORDING_RETENTION_DAYS", 30)),
   };
 }
 

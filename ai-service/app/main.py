@@ -7,12 +7,13 @@ import logging
 
 from fastapi import APIRouter, Depends, FastAPI
 
-from app.api import asr, audio, llm, metrics, qa, text
+from app.api import asr, audio, interviewer, llm, metrics, qa, text, tts
 from app.api.deps import require_service_token
 from app.config import get_settings
 from app.services.audio.analysis import active_vad_type
 from app.services.llm.groq_service import GroqService
 from app.services.speech.adapters import provider_availability
+from app.services.tts import tts_configured
 
 logging.basicConfig(level=logging.INFO)
 
@@ -36,9 +37,10 @@ def health():
         "groq_model": get_settings().groq_model or "",
         "asr_providers": provider_availability(),
         "vad": active_vad_type(),
+        "tts_configured": tts_configured(),
     }
 
 
 _auth = [Depends(require_service_token)]
-for r in (health_router, audio.router, asr.router, metrics.router, text.router, llm.router, qa.router):
+for r in (health_router, audio.router, asr.router, metrics.router, text.router, llm.router, qa.router, interviewer.router, tts.router):
     app.include_router(r, dependencies=_auth)

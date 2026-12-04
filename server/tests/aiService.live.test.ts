@@ -1,7 +1,8 @@
 /**
  * LIVE integration tests: real TypeScript AiClient → real Python ai-service over HTTP (no mocks).
  * Skipped unless AI_SERVICE_LIVE_URL is set, e.g.
- *   AI_SERVICE_LIVE_URL=http://127.0.0.1:8000 AI_SERVICE_TOKEN=... npx vitest run tests/aiService.live.test.ts
+ *   AI_SERVICE_LIVE_URL=http://127.0.0.1:8000 AI_SERVICE_TOKEN=... DATABASE_URL=postgresql://unused@127.0.0.1/unused \
+ *     npx vitest run tests/aiService.live.test.ts
  * The full DB-backed flow (server + Postgres + ai-service) is additionally exercised in
  * tests/e2e.live.test.ts.
  */
@@ -113,5 +114,83 @@ describe.skipIf(!LIVE)("python ai-service (live)", () => {
       .catch((e) => e);
     expect(err).toBeInstanceOf(HttpError);
     expect([422, 503]).toContain((err as HttpError).status);
+  });
+});
+
+/** Contract checks for the live video interviewer (real ai-service; works with or without GROQ_API_KEY). */
+describe.skipIf(!LIVE)("python ai-service interviewer (live)", () => {
+  const init = () => {
+    process.env.PYTHON_AI_SERVICE_URL = LIVE;
+    process.env.SECRET_KEY ??= "live-test";
+    process.env.DATABASE_URL ??= "postgresql://unused@127.0.0.1/unused";
+    resetConfig();
+    setAiClient(null);
+  };
+  const candidate = {
+    name: "Priya Shah",
+    target_role: "Backend Engineer",
+    experience_level: "mid",
+    years_experience: 3,
+    education: "BSc Computer Science",
+    education_items: ["BSc Computer Science"],
+    skills: ["Python", "PostgreSQL", "Redis", "Docker"],
+    projects: ["Order service: rewrote checkout in FastAPI with Redis caching, p95 latency down 40%"],
+    experience: ["Backend Engineer at Acme Payments (2022-2025)"],
+    achievements: [],
+    goals: "Move into distributed systems",
+    interests: ["distributed systems"],
+    focus_skills: ["PostgreSQL"],
+    claims: [{ claim_type: "project", title: "Order service", claim_text: "Rewrote checkout with Redis caching", technologies: ["FastAPI", "Redis"] }],
+    resume_summary: "",
+    resume_text: "",
+    weak_topics: [],
+    previous_avg_score: null,
+  };
+
+  it("plan → next (follow-up on the real answer) → report", async () => {
+    init();
+    const plan = await ai().interviewerPlan({ candidate, config: { interview_type: "technical", difficulty: "intermediate", duration_minutes: 10 }, question_bank: [] });
+    expect(plan.topics.length).toBeGreaterThanOrEqual(2);
+    expect(plan.greeting).toMatch(/Priya/);
+    const t = plan.topics[1] ?? plan.topics[0];
+    const answer = "In the order service I put Redis in front of PostgreSQL as a read-through cache with a five minute TTL, and invalidated keys when an order changed.";
+    const next = await ai().interviewerNext({
+      target_role: "Backend Engineer",
+      interview_type: "technical",
+      topics: plan.topics,
+      closing: plan.closing,
+      history: [{ role: "interviewer", text: t.opening_question, kind: "question" }],
+      current_topic_index: plan.topics.indexOf(t),
+      followups_on_topic: 0,
+      difficulty_level: 2,
+      current_question: t.opening_question,
+      current_kind: t.kind,
+      followup_expected: [],
+      candidate_answer: answer,
+      request: "answer",
+      consecutive_empty: 0,
+      elapsed_s: 60,
+      duration_minutes: 10,
+    });
+    expect(["follow_up", "next_topic", "close"]).toContain(next.action);
+    expect(next.utterance.length).toBeGreaterThan(10);
+    // never evaluates mid-interview
+    expect(next.utterance).not.toMatch(/\b(great|excellent|good|correct|wrong|score)\b/i);
+    const report = (await ai().interviewerReport({
+      target_role: "Backend Engineer",
+      interview_type: "technical",
+      exchanges: [{ question: t.opening_question, topic: t.title, kind: t.kind, answer, analysis: next.analysis, delivery: null }],
+    })) as { overall_score: number | null; question_feedback: Array<{ evidence: string[] }>; delivery: { note: string } };
+    expect(report.overall_score === null || (report.overall_score >= 0 && report.overall_score <= 100)).toBe(true);
+    for (const e of report.question_feedback[0].evidence) expect(answer.toLowerCase()).toContain(e.toLowerCase().replace(/[.…]+$/, "").slice(0, 20));
+    expect(report.delivery.note).toMatch(/confidence|emotion|personality/i);
+  });
+
+  it("tts is 503 when not configured, audio otherwise", async () => {
+    init();
+    const h = await ai().health();
+    const r = await ai().tts("Hello").catch((e) => e);
+    if (h.tts_configured) expect(r.audio.length).toBeGreaterThan(44);
+    else expect((r as HttpError).status).toBe(503);
   });
 });

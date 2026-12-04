@@ -6,12 +6,18 @@ import { AlertTriangle, Loader2, RefreshCw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------------------------------------------
- * VoxPrep design system (light theme). Surfaces: canvas #F7FAFF → card #FFFFFF with a 1px slate
- * border and a near-invisible shadow. Blue is reserved for actions, selection and data.
+ * VoxPrep design system. Blue–purple identity on calm surfaces (tokens in app/theme.css).
+ * Blue = actions, selection and data. Purple = AI-generated insight. Gradients only on primary
+ * actions, the AI interviewer and headline metrics. Every button variant has a visible border.
+ * Radii: buttons 11px, inputs 10px, cards 16px, modals 18px.
  * ---------------------------------------------------------------------------------------------- */
 
-export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("rounded-card border border-borderc bg-surface-card shadow-card", className)}>{children}</div>;
+export function Card({ className, children, interactive = false }: { className?: string; children: React.ReactNode; interactive?: boolean }) {
+  return (
+    <div className={cn("rounded-card border border-borderc bg-surface-card shadow-card", interactive && "card-interactive", className)}>
+      {children}
+    </div>
+  );
 }
 
 export function CardHeader({
@@ -80,18 +86,23 @@ export function buttonClasses({
   className,
 }: { variant?: ButtonVariant; size?: ButtonSize; className?: string } = {}) {
   return cn(
-    "inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-control border font-medium transition-colors duration-150",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-canvas",
-    "disabled:cursor-not-allowed disabled:opacity-60 disabled:saturate-50 aria-disabled:pointer-events-none aria-disabled:opacity-60",
+    "group/btn relative inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-control border font-medium",
+    "transition-[transform,box-shadow,background-color,border-color,color,filter] duration-150 ease-out",
+    "hover:-translate-y-px active:translate-y-0 active:scale-[0.98] motion-reduce:transform-none",
+    "[&_svg]:shrink-0 [&_svg]:transition-transform [&_svg]:duration-150",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-canvas",
+    "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-55 disabled:saturate-50 aria-disabled:pointer-events-none aria-disabled:opacity-55",
     size === "sm" && "h-8 px-3 text-xs",
     size === "md" && "h-9 px-3.5 text-sm",
     size === "lg" && "h-11 px-5 text-sm",
-    variant === "primary" && "border-primary-ink bg-primary-strong text-primary-fg hover:bg-primary-hover active:bg-primary-hover",
-    variant === "soft" && "border-primary/60 bg-primary-soft text-primary-ink hover:border-primary hover:bg-primary-tint",
+    variant === "primary" &&
+      "border-primary-strong bg-brand-strong text-primary-fg shadow-[0_1px_2px_rgb(21_24_39/0.12)] hover:shadow-glow hover:brightness-110 active:brightness-95",
+    variant === "soft" && "border-accent/50 bg-accent-soft text-accent-ink hover:border-accent hover:bg-accent-tint",
     variant === "secondary" &&
-      "border-borderc-control bg-surface-card text-content-primary hover:border-content-muted hover:bg-surface-elevated active:bg-surface-elevated",
-    variant === "ghost" && "border-borderc-control bg-transparent text-content-secondary hover:border-content-muted hover:bg-surface-elevated hover:text-content-primary active:bg-surface-elevated",
-    variant === "danger" && "border-danger-hover bg-danger text-danger-fg hover:bg-danger-hover",
+      "border-borderc-control bg-surface-card text-content-primary hover:border-primary/70 hover:bg-primary-soft/60 hover:text-primary-ink active:bg-primary-soft",
+    variant === "ghost" &&
+      "border-borderc-strong bg-transparent text-content-secondary hover:border-borderc-control hover:bg-surface-elevated hover:text-content-primary active:bg-surface-elevated",
+    variant === "danger" && "border-danger-hover bg-danger text-danger-fg hover:bg-danger-hover hover:shadow-[0_8px_20px_-10px_rgb(var(--c-danger)/0.6)]",
     className
   );
 }
@@ -124,6 +135,7 @@ export function Button({
     >
       {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
       {children}
+      {loading && <span className="sr-only">Loading</span>}
     </button>
   );
 }
@@ -154,7 +166,7 @@ export function ButtonLink({
   );
 }
 
-type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger";
+type BadgeTone = "neutral" | "accent" | "ai" | "success" | "warning" | "danger";
 
 export function Badge({ tone = "neutral", className, children }: { tone?: BadgeTone; className?: string; children: React.ReactNode }) {
   return (
@@ -163,6 +175,7 @@ export function Badge({ tone = "neutral", className, children }: { tone?: BadgeT
         "inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium leading-4 ring-1 ring-inset",
         tone === "neutral" && "bg-surface-elevated text-content-secondary ring-borderc-strong",
         tone === "accent" && "bg-primary-soft text-primary-ink ring-primary-tint",
+        tone === "ai" && "bg-accent-soft text-accent-ink ring-accent-tint",
         tone === "success" && "bg-success-soft text-success-ink ring-success-line",
         tone === "warning" && "bg-warning-soft text-warning-ink ring-warning-line",
         tone === "danger" && "bg-danger-soft text-danger-ink ring-danger-line",
@@ -175,8 +188,8 @@ export function Badge({ tone = "neutral", className, children }: { tone?: BadgeT
 }
 
 const fieldBase =
-  "w-full rounded-control border border-borderc-control bg-surface-inset text-sm text-content-primary transition-[border-color,box-shadow] duration-150 " +
-  "hover:border-content-muted focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary/25 " +
+  "w-full rounded-input border border-borderc-control bg-surface-inset text-sm text-content-primary transition-[border-color,box-shadow] duration-150 " +
+  "hover:border-primary/60 focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary/25 " +
   "disabled:cursor-not-allowed disabled:bg-surface-elevated disabled:text-content-muted disabled:opacity-70";
 
 export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
@@ -219,7 +232,9 @@ export function Tabs({
             className={cn(
               "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60",
-              on ? "border-borderc-control bg-surface-card text-content-primary shadow-card" : "border-borderc-strong text-content-secondary hover:border-borderc-control hover:bg-surface-card/60 hover:text-content-primary"
+              on
+                ? "border-primary/50 bg-surface-card text-primary-ink shadow-card"
+                : "border-borderc-strong text-content-secondary hover:border-borderc-control hover:bg-surface-card/60 hover:text-content-primary"
             )}
           >
             {t.icon}
@@ -232,7 +247,7 @@ export function Tabs({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("animate-pulse rounded-card bg-surface-elevated", className)} />;
+  return <div aria-hidden className={cn("skeleton-shimmer rounded-card", className)} />;
 }
 
 export function EmptyState({
@@ -249,8 +264,8 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center rounded-card bg-surface-inset px-6 py-10 text-center", className)}>
-      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-primary-soft text-primary-ink">{icon}</div>
+    <div className={cn("flex flex-col items-center justify-center rounded-card border border-dashed border-borderc-strong bg-surface-inset px-6 py-10 text-center", className)}>
+      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-primary-ink ring-1 ring-inset ring-primary-tint">{icon}</div>
       <p className="text-sm font-semibold text-content-primary">{title}</p>
       <p className="mt-1 max-w-md text-[0.8125rem] leading-5 text-content-muted">{description}</p>
       {action && <div className="mt-5">{action}</div>}
@@ -310,14 +325,14 @@ export function Modal({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-overlay/30 p-0 dark:bg-overlay/60 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex animate-[fadein_0.15s_ease-out] items-end justify-center bg-overlay/40 p-0 backdrop-blur-[2px] dark:bg-overlay/70 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={cn("flex max-h-[92vh] w-full flex-col rounded-t-card border border-borderc bg-surface-card shadow-pop outline-none sm:rounded-card", maxWidth)}
+        className={cn("animate-pop-in flex max-h-[92vh] w-full flex-col rounded-t-modal border border-borderc bg-surface-card shadow-pop outline-none sm:rounded-modal", maxWidth)}
       >
         <div className="flex items-start justify-between gap-4 border-b border-borderc px-5 py-4">
           <div className="min-w-0">

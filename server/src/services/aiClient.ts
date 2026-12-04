@@ -7,6 +7,7 @@
  * Tests replace the implementation with `setAiClient(fake)`.
  */
 import { config } from "../config.js";
+import type { LivePlan, LiveTopic } from "../db/schema/liveInterviews.js";
 import { HttpError } from "../lib/http.js";
 
 export type Json = Record<string, unknown>;
@@ -179,6 +180,73 @@ export interface AiHealth {
   groq_configured: boolean;
   groq_model: string;
   asr_providers: Record<string, boolean>;
+  tts_configured?: boolean;
+}
+
+/** Everything the interviewer may personalise on. Built by the server from the candidate's own records. */
+export interface InterviewerCandidate {
+  name: string;
+  target_role: string;
+  experience_level: string;
+  years_experience: number;
+  education: string;
+  education_items: string[];
+  skills: string[];
+  projects: string[];
+  experience: string[];
+  achievements: string[];
+  goals: string;
+  interests: string[];
+  focus_skills: string[];
+  claims: ClaimRef[];
+  resume_summary: string;
+  resume_text: string;
+  weak_topics: string[];
+  previous_avg_score: number | null;
+}
+export interface InterviewerPlanReq {
+  candidate: InterviewerCandidate;
+  config: { interview_type: string; difficulty: string; duration_minutes: number };
+  question_bank: BankItem[];
+}
+export interface InterviewerNextReq {
+  target_role: string;
+  interview_type: string;
+  topics: LiveTopic[];
+  closing: string;
+  history: Array<{ role: "interviewer" | "candidate"; text: string; kind: string }>;
+  current_topic_index: number;
+  followups_on_topic: number;
+  difficulty_level: number;
+  current_question: string;
+  current_kind: string;
+  followup_expected: string[];
+  candidate_answer: string;
+  request: "answer" | "skip";
+  consecutive_empty: number;
+  elapsed_s: number;
+  duration_minutes: number;
+}
+export type InterviewerAction = "follow_up" | "next_topic" | "close" | "repeat" | "clarify";
+export interface InterviewerNextRes {
+  analysis: Json | null;
+  action: InterviewerAction;
+  utterance: string;
+  next_topic_index: number;
+  followups_on_topic: number;
+  difficulty_level: number;
+  followup_expected?: string[];
+  mode: string;
+  model_identifier: string;
+}
+export interface InterviewerReportReq {
+  target_role: string;
+  interview_type: string;
+  exchanges: Array<{ question: string; topic: string; kind: string; answer: string; analysis: Json | null; delivery: Json | null }>;
+}
+export interface TtsAudio {
+  audio: Buffer;
+  contentType: string;
 }
 
 export interface AiClient {
@@ -200,6 +268,11 @@ export interface AiClient {
   evaluate(req: EvaluateReq): Promise<Evaluation>;
   report(req: ReportReq): Promise<Report>;
   qaChecks(req: QaChecksReq): Promise<QaChecksRes>;
+  interviewerPlan(req: InterviewerPlanReq): Promise<LivePlan>;
+  interviewerNext(req: InterviewerNextReq): Promise<InterviewerNextRes>;
+  interviewerReport(req: InterviewerReportReq): Promise<Json>;
+  /** Throws HttpError(503) when no TTS provider is configured (the browser then uses its own voice). */
+  tts(text: string): Promise<TtsAudio>;
 }
 
 class HttpAiClient implements AiClient {
@@ -301,6 +374,34 @@ class HttpAiClient implements AiClient {
   }
   qaChecks(req: QaChecksReq) {
     return this.call<QaChecksRes>("/v1/qa/checks", { json: req });
+  }
+  interviewerPlan(req: InterviewerPlanReq) {
+    return this.call<LivePlan>("/v1/interviewer/plan", { json: req, timeoutMs: 45_000 });
+  }
+  interviewerNext(req: InterviewerNextReq) {
+    return this.call<InterviewerNextRes>("/v1/interviewer/next", { json: req, timeoutMs: 40_000 });
+  }
+  interviewerReport(req: InterviewerReportReq) {
+    return this.call<Json>("/v1/interviewer/report", { json: req, timeoutMs: 60_000 });
+  }
+  async tts(text: string): Promise<TtsAudio> {
+    const c = config();
+    let res: Response;
+    try {
+      res = await fetch(`${c.aiServiceUrl}/v1/tts/synthesize`, {
+        method: "POST",
+        headers: { "X-Service-Token": c.aiServiceToken, "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch (e) {
+      throw new HttpError(503, `AI service unreachable at ${c.aiServiceUrl} (${(e as Error).name})`);
+    }
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { detail?: unknown };
+      throw new HttpError(res.status === 503 ? 503 : 502, data?.detail ?? `TTS error ${res.status}`);
+    }
+    return { audio: Buffer.from(await res.arrayBuffer()), contentType: res.headers.get("content-type") ?? "audio/wav" };
   }
 }
 

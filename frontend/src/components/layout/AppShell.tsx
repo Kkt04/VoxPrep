@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   TrendingUp,
   UserCircle2,
+  Video,
   X,
 } from "lucide-react";
 import { StartInterviewModal } from "@/components/interviews/StartInterviewModal";
@@ -35,6 +36,7 @@ interface NavItem {
   label: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   roles?: Array<"candidate" | "reviewer" | "admin">;
+  badge?: string;
 }
 
 interface NavGroup {
@@ -50,6 +52,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/workspace/assessment", label: "Readiness Assessment", icon: ClipboardCheck },
       { href: "/workspace/profile", label: "Profile, Resume & JD", icon: UserCircle2 },
       { href: "/workspace/claims", label: "Resume Claims", icon: FileSearch },
+      { href: "/interviews/video", label: "AI Video Interview", icon: Video, badge: "Live" },
       { href: "/interviews", label: "Mock Interviews", icon: Mic },
       { href: "/workspace/question-bank", label: "Question Bank", icon: BookOpen },
       { href: "/workspace/plan", label: "Preparation Plan", icon: CalendarCheck },
@@ -80,6 +83,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/workspace/claims": "Resume Claims",
   "/workspace/plan": "Preparation Plan",
   "/workspace/progress": "My Progress",
+  "/interviews/video": "AI Video Interview",
   "/interviews": "Mock Interviews",
   "/workspace/profile": "Profile, Resume & JD",
   "/workspace/question-bank": "Question Bank",
@@ -109,10 +113,14 @@ function initials(name: string) {
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-primary-soft text-primary-ink ring-1 ring-inset ring-primary-tint">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-brand-strong text-white shadow-glow">
         <AudioWaveform className="h-[17px] w-[17px]" strokeWidth={2.2} />
       </span>
-      {!compact && <span className="text-[0.9375rem] font-semibold tracking-tight text-content-primary">VoxPrep</span>}
+      {!compact && (
+        <span className="text-[0.9375rem] font-semibold tracking-tight text-content-primary">
+          Vox<span className="text-gradient">Prep</span>
+        </span>
+      )}
     </span>
   );
 }
@@ -207,19 +215,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           title={compact ? item.label : undefined}
                           aria-current={active ? "page" : undefined}
                           className={cn(
-                            "group flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[0.8125rem] transition-colors",
-                            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                            "group relative flex items-center gap-2.5 rounded-[10px] px-2.5 py-[7px] text-[0.8125rem] transition-all duration-150",
+                            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                             compact && "justify-center px-0",
                             active
-                              ? "bg-primary-soft font-semibold text-primary-ink"
-                              : "font-medium text-content-secondary hover:bg-surface-elevated hover:text-content-primary"
+                              ? "bg-brand-soft font-semibold text-primary-ink shadow-card"
+                              : "font-medium text-content-secondary hover:translate-x-0.5 hover:bg-surface-elevated hover:text-content-primary"
                           )}
                         >
+                          {active && <span aria-hidden className="absolute -left-3 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-brand" />}
                           <Icon
-                            className={cn("h-[17px] w-[17px] shrink-0", active ? "text-primary" : "text-content-muted group-hover:text-content-secondary")}
+                            className={cn(
+                              "h-[17px] w-[17px] shrink-0 transition-colors",
+                              active ? "text-accent-ink" : "text-content-muted group-hover:text-primary-ink"
+                            )}
                             strokeWidth={active ? 2.2 : 1.9}
                           />
                           {!compact && <span className="truncate">{item.label}</span>}
+                          {!compact && item.badge && (
+                            <span className="ml-auto rounded-md bg-brand-strong px-1.5 py-px text-[10px] font-semibold text-white">{item.badge}</span>
+                          )}
                         </Link>
                       </li>
                     );
@@ -250,7 +265,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           ) : (
             <div className="flex items-center gap-2.5 rounded-lg px-1.5 py-1">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-elevated text-xs font-semibold text-content-secondary">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-accent-ink ring-1 ring-inset ring-accent-tint">
                 {initials(user.name) || "U"}
               </span>
               <div className="min-w-0 flex-1">
@@ -297,7 +312,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-borderc bg-surface-canvas px-4 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-borderc bg-surface-canvas/85 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
@@ -311,6 +326,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />
+            <Link
+              href="/interviews/video"
+              className="hidden h-8 items-center gap-1.5 rounded-control border border-accent/50 bg-accent-soft px-3 text-xs font-medium text-accent-ink transition-all hover:-translate-y-px hover:border-accent hover:bg-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 md:inline-flex"
+            >
+              <Video className="h-3.5 w-3.5" />
+              Video interview
+            </Link>
             <Button size="sm" onClick={() => setQuickInterviewOpen(true)} aria-label="New interview">
               <Plus className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">New interview</span>

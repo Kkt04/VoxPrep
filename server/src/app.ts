@@ -6,6 +6,7 @@ import { HttpError } from "./lib/http.js";
 import { adminRouter } from "./routes/admin.js";
 import { authRouter } from "./routes/auth.js";
 import { interviewsRouter } from "./routes/interviews.js";
+import { liveInterviewsRouter } from "./routes/liveInterviews.js";
 import { mlLabRouter } from "./routes/mlLab.js";
 import { workspaceRouter } from "./routes/workspace.js";
 
@@ -36,6 +37,7 @@ export function createApp() {
   app.use("/api", authRouter());
   app.use("/api/workspace", workspaceRouter());
   app.use("/api/interviews", interviewsRouter());
+  app.use("/api/live-interviews", liveInterviewsRouter());
   app.use("/api", mlLabRouter());
   app.use("/api", adminRouter());
 

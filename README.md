@@ -19,11 +19,12 @@ VoxPrep AI lets a candidate practise interviews out loud and get feedback they c
 7. [Getting started](#getting-started)
 8. [Configuration](#configuration)
 9. [Database: PostgreSQL + Drizzle](#database-postgresql--drizzle)
-10. [Testing](#testing)
-11. [Optional engines: Groq, faster-whisper, Vosk](#optional-engines-groq-faster-whisper-vosk)
-12. [Known limitations](#known-limitations)
-13. [Roadmap](#roadmap)
-14. [Further documentation](#further-documentation)
+10. [AI video interview](#ai-video-interview)
+11. [Testing](#testing)
+12. [Optional engines: Groq, faster-whisper, Vosk](#optional-engines-groq-faster-whisper-vosk)
+13. [Known limitations](#known-limitations)
+14. [Roadmap](#roadmap)
+15. [Further documentation](#further-documentation)
 
 ---
 
@@ -33,12 +34,12 @@ The backend is being migrated, and both versions are in this repository:
 
 | Part | Folder | Status |
 |---|---|---|
-| Web app | `frontend/` | Next.js 15, light and dark themes. Fully working |
-| **New** application API | `server/` | TypeScript + Express + **Drizzle ORM + PostgreSQL**. All 88 endpoints ported; 86 integration tests pass against a real PostgreSQL. **Not yet connected to the frontend end to end** |
-| **New** AI/speech service | `ai-service/` | Stateless Python FastAPI (audio, ASR, metrics, LLM). 71 tests pass |
+| Web app | `frontend/` | Next.js 15, blue–purple theme in light and dark. Fully working |
+| **New** application API | `server/` | TypeScript + Express + **Drizzle ORM + PostgreSQL**. All original endpoints ported, plus the live video interview API; 103 integration tests pass against a real PostgreSQL |
+| **New** AI/speech service | `ai-service/` | Stateless Python FastAPI (audio, ASR, metrics, LLM, interviewer, TTS). 95 tests pass |
 | Legacy API | `backend/` | Original Python FastAPI + SQLAlchemy + SQLite. **The frontend currently talks to this one**; 48 tests pass |
 
-The app you run today uses the legacy backend. The new stack is ready to be switched on after an end-to-end verification pass (see [Getting started → Option B](#option-b--new-architecture-postgresql--drizzle)). Migration notes: [`docs/MIGRATION_DRIZZLE.md`](docs/MIGRATION_DRIZZLE.md).
+The existing pages work on either API. The **AI video interview only exists on the new stack** (Option B), and it has been verified end to end in a real browser against it (see [AI video interview](#ai-video-interview)). On the legacy API the video pages show a setup notice instead of failing. Migration notes: [`docs/MIGRATION_DRIZZLE.md`](docs/MIGRATION_DRIZZLE.md).
 
 ---
 
@@ -50,6 +51,7 @@ The app you run today uses the legacy backend. The new stack is ready to be swit
 |---|---|
 | **Readiness assessment** | A 5-minute wizard (with saved progress and review) covering role, experience, self-rated confidence, and a scored technical diagnostic. Self-ratings and quiz results are stored separately, and "calibration gaps" (rated yourself 4/5 but missed the question) are flagged. |
 | **Resume & job description** | Upload a PDF/TXT/MD resume. Skills, projects, experience and specific **claims** ("cut API latency by 40%") are extracted. Paste a job description to see matched and missing skills. |
+| **AI video interview** | A spoken, turn-by-turn interview with an illustrated AI interviewer ("Ava") next to your own webcam tile. Questions are planned from your resume, projects, experience, goals, focus skills and weak topics from earlier interviews; follow-ups build on what you actually said. Feedback is held until a detailed report at the end. See [AI video interview](#ai-video-interview). |
 | **Custom interview builder** | Combine any of **8 modes** (technical, project deep dive, DSA, system design, behavioral, resume-based, stress, rapid fire) with per-mode question counts and minutes, plus persona, language, resume, JD and chosen resume claims. |
 | **Voice answers** | Record in the browser (16 kHz WAV) or upload audio. Answers are transcribed, analysed and scored. **Adaptive follow-ups** probe whatever the answer missed. |
 | **Evidence-based feedback** | 8 rubric scores (0–10), covered / missing / incorrect concepts, verbatim transcript evidence, an explanation of the gap, and a suggested stronger answer. |
@@ -246,13 +248,17 @@ All settings live in the root `.env` (template: [`.env.example`](.env.example)).
 | `VAD_BACKEND`, `VAD_AGGRESSIVENESS` | ai-service | Voice-activity detection: WebRTC (if installed) or energy-based |
 | `APP_ENV`, `ENABLE_DEMO_AUTH`, `DEMO_USER_PASSWORD` | server | Dev-only demo accounts |
 | `RATE_LIMIT_ENABLED`, `AUTH_MAX_FAILED_LOGINS`, `AUTH_MAX_REGISTRATIONS_PER_HOUR` | server | Login/registration rate limiting |
-| `NEXT_PUBLIC_API_URL` | frontend (`frontend/.env.local`) | Which API the browser calls. Contains no secrets |
+| `LIVE_ASR_PROVIDER` | server | Speech-to-text for video interview answers: `auto` (default), `groq_whisper`, `faster_whisper`, or anything else for the browser's own recognition |
+| `GROQ_ASR_MODEL` | ai-service | Whisper model id for `groq_whisper` (with `GROQ_API_KEY`) |
+| `GROQ_TTS_MODEL`, `GROQ_TTS_VOICE` | ai-service | Server voice for the interviewer (with `GROQ_API_KEY`); otherwise the browser voice is used |
+| `LIVE_RECORDING_RETENTION_DAYS` | server | Days to keep consented answer audio after an interview ends (default 30; purge runs at startup and every 6 h) |
+| `NEXT_PUBLIC_API_URL` | frontend (`frontend/.env.local`) | Which API the browser calls. Contains no secrets. Use `http://127.0.0.1:4000` for the video interview |
 
 ---
 
 ## Database: PostgreSQL + Drizzle
 
-The schema lives in [`server/src/db/schema/`](server/src/db/schema): 28 tables with foreign keys, indexes, unique constraints and CHECK constraints (for example, a role must be `candidate`, `reviewer` or `admin`, and scores must be 0–100). Full entity map: [`docs/DATABASE.md`](docs/DATABASE.md).
+The schema lives in [`server/src/db/schema/`](server/src/db/schema): 30 tables with foreign keys, indexes, unique constraints and CHECK constraints (for example, a role must be `candidate`, `reviewer` or `admin`, and scores must be 0–100). Full entity map: [`docs/DATABASE.md`](docs/DATABASE.md).
 
 ```bash
 cd server
@@ -275,6 +281,53 @@ Migrations are forward-only. Take a `pg_dump` before migrating a production data
 
 ---
 
+## AI video interview
+
+### How to run one
+
+1. Start the new stack (Getting started → Option B) and set `frontend/.env.local` → `NEXT_PUBLIC_API_URL=http://127.0.0.1:4000`.
+2. Optional: set `GROQ_API_KEY` + `GROQ_MODEL` (LLM interviewer), `GROQ_ASR_MODEL` (server transcription) and `GROQ_TTS_MODEL` + `GROQ_TTS_VOICE` (server voice) in `.env`, then restart ai-service and server. Everything works without them, with labelled fallbacks.
+3. Open **AI Video Interview** in the sidebar (or "Start AI video interview" on the dashboard). Choose role, type (HR / Technical / Behavioral / Project-based / Mixed), difficulty, duration, resume, focus skills and interests. The form is prefilled from your profile. Tick the box only if you want your answer audio kept for playback.
+4. **Prepare interview** builds the plan. The lobby shows it with a camera and mic check. **Join and start**: Ava greets you, explains the format and asks the first question.
+5. Answer out loud; about 2 seconds of silence ends your turn, or press **Done answering**. You can also **Type**, **Skip**, **Repeat**, pause, toggle captions, camera and mic, or end at any time. Reloading or leaving the page pauses the interview, and **Rejoin** continues where you stopped.
+6. At the end you get the report: overall, technical, communication, problem-solving and relevance scores; strengths and improvements; per-question feedback with verbatim evidence; missing concepts; follow-up prep; measured delivery; the transcript; and audio playback if you consented.
+
+### How it works
+
+```
+Browser (Next.js)                        server/ (TypeScript, source of truth)           ai-service/ (stateless)
+ camera → stays in the browser            /api/live-interviews/*                          /v1/interviewer/plan|next|report
+ mic → VAD → 16 kHz WAV per answer ──────▶ auth + ownership, Zod validation,  ──────────▶ /v1/asr/transcribe (groq_whisper / faster_whisper)
+ browser SpeechRecognition (captions)      state machine + optimistic seq lock,           /v1/speech/analyze (pace, fillers, pauses)
+ interviewer voice ◀── server TTS or ──── PostgreSQL (sessions, messages, report),       /v1/tts/synthesize
+                       speechSynthesis     consented audio + retention purge
+```
+
+- **Interview loop:** greeting, then for each turn: question, answer, transcription, analysis, and then a follow-up, the next topic or the close. The engine adapts difficulty (1–3) from answer depth and keeps a follow-up budget per topic. It asks again after silence, then moves on. A "can you repeat that?" request is detected and handled.
+- **The LLM proposes, code disposes:** with Groq, questions and follow-ups are generated, then checked. Quotes must appear in the answer, "missing" concepts the answer did mention are dropped, background claims not found in your records are removed, evaluative words are stripped from mid-interview utterances, and repeated questions are replaced. Scores are computed from the per-answer analyses, never invented by the narrative.
+- **Concurrency and recovery:** each answer carries `expected_seq`. A stale or duplicate submit after a reconnect gets `409`, and the client resyncs. A failed upload keeps the answer so you can retry. Pausing excludes the pause from interview time.
+- **Modular avatar:** `components/video/InterviewerAvatar.tsx` defines an `AvatarRenderer` interface (`state`, live voice level). The built-in renderer is an illustrated, clearly synthetic interviewer whose mouth follows the real audio level. A provider-streamed avatar can be plugged in later without touching the interview logic.
+
+### What is real, what is a fallback, what is not built
+
+| | Status |
+|---|---|
+| Setup, plan from your own data, lobby device check, turn-taking room, pause/resume, reconnect and session recovery, typed fallback, report, consent, deletion, retention purge | **Fully implemented**, covered by server and ai-service tests and a browser run (headless Chrome with a synthetic microphone and camera) |
+| Interviewer questions and follow-ups | **Rule-based without `GROQ_API_KEY`** (labelled "Rule-based interviewer"): built from your resume, profile, question bank and keyword analysis. LLM-driven with Groq |
+| Transcribing spoken answers | **Credential- or install-dependent:** Groq Whisper (`GROQ_ASR_MODEL`) or local faster-whisper. Otherwise the browser's own recognition (Chrome/Edge/Safari; it may need internet). If neither can transcribe, the room says so and switches to typed answers instead of pretending |
+| Interviewer voice | **Credential-dependent** server voice (`GROQ_TTS_MODEL`, `GROQ_TTS_VOICE`); otherwise your system voice via `speechSynthesis`, where the mouth movement is approximated from word boundaries |
+| Delivery metrics | Measured from answer audio and transcript only: pace (WPM), fillers, pauses, answer length |
+| **Not implemented, by design** | Video recording or video analysis; any confidence, emotion or personality inference; a photoreal or "human" avatar stream |
+| Not implemented yet | Streaming (partial-result) ASR, barge-in while Ava is speaking, and a third-party avatar provider |
+
+### Privacy
+
+- Camera video never leaves the browser. Each answer's audio is sent for transcription and delivery metrics and is **discarded unless you opted in** on the setup screen.
+- Consented answer audio is playable only by its owner (`404` for anyone else) and is deleted `LIVE_RECORDING_RETENTION_DAYS` after the interview ends. The report offers **Delete recordings** (keeps transcript and report) and **Delete interview** (removes everything).
+- API keys live only in the server-side `.env`; the browser talks only to `server/`.
+
+---
+
 ## Testing
 
 ```bash
@@ -288,16 +341,18 @@ Latest results:
 
 | Suite | Result | What is real vs mocked |
 |---|---|---|
-| `server/` | **86 passed** (7 live tests skipped) | Real PostgreSQL 17 with a fresh migrated database per test file; the AI service is a documented test double |
-| `ai-service/` | **71 passed** (1 live test skipped) | Real audio analysis, VAD, JiWER and PDF parsing; Groq mocked via `httpx.MockTransport` |
+| `server/` | **103 passed** (9 live tests skipped) | Real PostgreSQL 17 with a fresh migrated database per test file; the AI service is a documented test double |
+| `ai-service/` | **95 passed** (5 skipped: live or optional engines) | Real audio analysis, VAD, JiWER and PDF parsing; Groq mocked via `httpx.MockTransport` |
 | `backend/` | **48 passed** | SQLite; Groq mocked |
-| `frontend/` | **4 passed**, type check and production build clean | Unit tests |
+| `frontend/` | **14 passed**, type check and production build clean | Unit tests: API client contract, WAV encoding, the voice-activity detector |
+| Browser run (manual, not in CI) | Dashboard, setup, lobby, greeting, VAD end-of-turn, typed answer with follow-up, pause/resume, reload recovery, report, dark theme and mobile all passed, with no console errors | Real Chrome, server, PostgreSQL and ai-service (rule-based, no keys); synthetic mic and camera injected because headless Chrome's fake devices are silent |
 
 Live tests (no mocks) are opt-in:
 
 ```bash
 # TypeScript client → real Python AI service
-AI_SERVICE_LIVE_URL=http://127.0.0.1:8000 AI_SERVICE_TOKEN=<token> npx vitest run tests/aiService.live.test.ts
+AI_SERVICE_LIVE_URL=http://127.0.0.1:8000 AI_SERVICE_TOKEN=<token> DATABASE_URL=postgresql://unused@127.0.0.1/unused \
+  npx vitest run tests/aiService.live.test.ts    # includes interviewer plan → next → report and TTS (9 passed)
 # Real faster-whisper transcription of a spoken clip (macOS `say`)
 cd ai-service && RUN_LIVE_ASR=1 python -m pytest -q -m live
 ```
@@ -318,12 +373,14 @@ None of these are required to run the app.
 
 ## Known limitations
 
-- **Migration not finished:** the new TypeScript/Drizzle API is tested piece by piece but not yet verified end to end with the frontend, which still uses the legacy backend.
+- **Migration not finished:** the legacy `backend/` still exists. The AI video interview needs the new TypeScript API.
+- **Video interview on the legacy API:** not available; the pages show a setup notice. Video-interview results do not yet feed the dashboard's legacy "Interviews completed" and trend cards (they appear in their own dashboard card).
+- **Turn-based speech:** answers are transcribed after each turn, not streamed, so expect a pause of a few seconds while Ava "thinks". You can't interrupt Ava while she speaks (use Pause or Repeat).
 - **Synchronous ASR:** transcription runs inside the request (no job queue yet), so long recordings make the request wait.
 - **Approximate word timings:** replay timings are spread across detected speech segments, not taken from ASR word timestamps. The UI says so.
 - **Heuristic fallback:** without an LLM key, evaluation is a deterministic rubric. It is honest but less nuanced, and its "consistency" is trivially perfect.
 - **Per-process rate limiting:** limits live in memory; use Redis for multi-instance deployments.
-- **Not implemented:** language and code-switching detection, text-to-speech model comparison, a sandboxed coding workspace, verified company question packs, account self-deletion and enforced data retention. STAR scoring is partial (concept-based, with no dedicated scorecard).
+- **Not implemented:** language and code-switching detection, text-to-speech model comparison, a sandboxed coding workspace, verified company question packs, account self-deletion, and enforced retention outside video-interview recordings. STAR scoring is partial (concept-based, with no dedicated scorecard).
 
 ---
 
@@ -333,7 +390,8 @@ None of these are required to run the app.
 2. Background job queue for transcription and audio analysis.
 3. Real ASR word timestamps (faster-whisper `word_timestamps=True`).
 4. Redis-backed rate limiting; account data export and deletion.
-5. Playwright end-to-end tests in CI with a PostgreSQL service.
+5. Playwright end-to-end tests in CI with a PostgreSQL service (the video-interview browser flow is already scripted locally).
+6. Streaming ASR and barge-in for the video interview; an optional streamed avatar provider behind `AvatarRenderer`.
 
 ---
 

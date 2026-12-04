@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-function encodeWavPcm16(samples: Float32Array, sampleRate: number): Blob {
+export function encodeWavPcm16(samples: Float32Array, sampleRate: number): Blob {
   const buffer = new ArrayBuffer(44 + samples.length * 2);
   const view = new DataView(buffer);
 
@@ -34,7 +34,7 @@ function encodeWavPcm16(samples: Float32Array, sampleRate: number): Blob {
   return new Blob([view], { type: "audio/wav" });
 }
 
-function downsample(input: Float32Array, fromRate: number, toRate: number): Float32Array {
+export function downsample(input: Float32Array, fromRate: number, toRate: number): Float32Array {
   if (fromRate === toRate) return input;
   const ratio = fromRate / toRate;
   const newLength = Math.round(input.length / ratio);

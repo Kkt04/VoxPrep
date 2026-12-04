@@ -92,6 +92,85 @@ select option {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* ---------- Motion system (kept subtle; disabled by prefers-reduced-motion below) ---------- */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+@keyframes pulse-ring {
+  0% { transform: scale(0.92); opacity: 0.55; }
+  70% { transform: scale(1.18); opacity: 0; }
+  100% { transform: scale(1.18); opacity: 0; }
+}
+@keyframes orbit {
+  from { transform: rotate(0deg) translateX(var(--orbit-r, 60px)) rotate(0deg); }
+  to { transform: rotate(360deg) translateX(var(--orbit-r, 60px)) rotate(-360deg); }
+}
+@keyframes blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@keyframes breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+@keyframes eq-bar {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+@keyframes rec-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.animate-fade-up { animation: fade-up 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.animate-pop-in { animation: pop-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.animate-rec { animation: rec-dot 1.4s ease-in-out infinite; }
+.stagger > * { animation: fade-up 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.stagger > *:nth-child(2) { animation-delay: 40ms; }
+.stagger > *:nth-child(3) { animation-delay: 80ms; }
+.stagger > *:nth-child(4) { animation-delay: 120ms; }
+.stagger > *:nth-child(5) { animation-delay: 160ms; }
+.stagger > *:nth-child(6) { animation-delay: 200ms; }
+.stagger > *:nth-child(n + 7) { animation-delay: 240ms; }
+
+/* Interactive card: lifts on hover/focus. Use on cards that navigate or expand. */
+.card-interactive {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.card-interactive:hover,
+.card-interactive:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px -16px rgb(var(--c-primary-strong) / 0.35), 0 4px 10px -6px rgb(var(--c-accent-strong) / 0.22);
+  border-color: rgb(var(--c-primary) / 0.45);
+}
+.card-interactive:active { transform: translateY(0); }
+
+/* Gradient text for headline numbers only. */
+.text-gradient {
+  background-image: var(--grad-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* Gradient hairline border (use on the one hero card per page). */
+.border-gradient {
+  border: 1px solid transparent;
+  background: linear-gradient(rgb(var(--c-card)), rgb(var(--c-card))) padding-box, var(--grad-brand) border-box;
+}
+.skeleton-shimmer {
+  background: linear-gradient(90deg, rgb(var(--c-elevated)) 25%, rgb(var(--c-border) / 0.7) 37%, rgb(var(--c-elevated)) 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.6s ease infinite;
+}
+
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

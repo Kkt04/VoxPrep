@@ -3,6 +3,7 @@
  * Shapes follow docs/AI_SERVICE_CONTRACT.md. Real-service behaviour is covered by tests/aiService.live.test.ts.
  */
 import { HttpError } from "../src/lib/http.js";
+import type { LivePlan } from "../src/db/schema/liveInterviews.js";
 import type {
   AiClient,
   AiHealth,
@@ -11,6 +12,11 @@ import type {
   AudioInspect,
   EvaluateReq,
   Evaluation,
+  InterviewerNextReq,
+  InterviewerNextRes,
+  InterviewerPlanReq,
+  InterviewerReportReq,
+  TtsAudio,
   JdAnalysis,
   Json,
   QaChecksReq,
@@ -235,5 +241,69 @@ export class FakeAi implements AiClient {
       consistent_evaluation: req.evaluation.technical_score === req.evaluation_repeat.technical_score,
     };
     return { checks, diagnostics: { fake: true } };
+  }
+
+  // ---------- conversational interviewer (deterministic MOCK of ai-service /v1/interviewer/*) ----------
+  ttsEnabled = false;
+  async interviewerPlan(req: InterviewerPlanReq): Promise<LivePlan> {
+    this.log("interviewerPlan", req);
+    const c = req.candidate;
+    const topics = [
+      ...c.claims.slice(0, 1).map((cl) => ({ title: cl.title, kind: "project", grounded_in: `Resume project: ${cl.claim_text}`, source: "resume",
+        opening_question: `I'd like to start with ${cl.title}, from your resume. How does it work?`, expected_concepts: cl.technologies })),
+      ...c.focus_skills.slice(0, 1).map((sk) => ({ title: sk, kind: "technical", grounded_in: `Focus skill you selected: ${sk}`, source: "focus",
+        opening_question: `Tell me about a time you used ${sk}.`, expected_concepts: [sk] })),
+      { title: "Teamwork", kind: "behavioral", grounded_in: "Behavioral competency", source: "competency",
+        opening_question: "Tell me about a disagreement with a teammate.", expected_concepts: ["situation", "result"] },
+    ].map((t, i) => ({ ...t, id: `t${i + 1}`, variants: {}, max_followups: 1 }));
+    return {
+      topics,
+      greeting: `Hi ${c.name.split(" ")[0]}, I'm Ava, VoxPrep's AI interviewer.`,
+      format_explanation: `This is a ${req.config.interview_type} interview of about ${req.config.duration_minutes} minutes.`,
+      closing: "That's all the questions I have. Thank you!",
+      mode: "heuristic",
+      model_identifier: "fake-interviewer",
+      note: "fake",
+    };
+  }
+  async interviewerNext(req: InterviewerNextReq): Promise<InterviewerNextRes> {
+    this.log("interviewerNext", req);
+    const w = words(req.candidate_answer);
+    const base = { next_topic_index: req.current_topic_index, followups_on_topic: req.followups_on_topic, difficulty_level: req.difficulty_level,
+      mode: "heuristic", model_identifier: "fake-interviewer", analysis: null as Json | null };
+    if (w.includes("repeat")) return { ...base, action: "repeat", utterance: `Of course. ${req.current_question}` };
+    if (req.request !== "skip" && w.length < 2) {
+      if (req.consecutive_empty >= 1) return this.moveOn(req, base, "No problem.");
+      return { ...base, action: "clarify", utterance: `Sorry, I didn't catch that. ${req.current_question}` };
+    }
+    const analysis: Json = { relevance: 6, depth: w.length > 20 ? 7 : 3, clarity: 6, problem_solving: 5,
+      covered_concepts: [], missing_concepts: ["trade-offs"], evidence_quotes: [req.candidate_answer.split(" ").slice(0, 6).join(" ")], note: "fake" };
+    if (req.request !== "skip" && req.followups_on_topic < 1 && w.length < 20) {
+      return { ...base, analysis, action: "follow_up", followups_on_topic: req.followups_on_topic + 1,
+        utterance: `You mentioned ${w[w.length - 1]}. Can you go deeper?`, followup_expected: ["trade-offs"] };
+    }
+    return { ...this.moveOn(req, base, "Thanks."), analysis: req.request === "skip" ? { ...analysis, skipped: true } : analysis };
+  }
+  private moveOn(req: InterviewerNextReq, base: Omit<InterviewerNextRes, "action" | "utterance">, ack: string): InterviewerNextRes {
+    const nxt = req.topics[req.current_topic_index + 1];
+    if (!nxt || req.elapsed_s >= req.duration_minutes * 60) return { ...base, action: "close", utterance: `${ack} ${req.closing}` };
+    return { ...base, action: "next_topic", next_topic_index: req.current_topic_index + 1, followups_on_topic: 0, utterance: `${ack} ${nxt.opening_question}` };
+  }
+  async interviewerReport(req: InterviewerReportReq): Promise<Json> {
+    this.log("interviewerReport", req);
+    const answered = req.exchanges.filter((e) => words(e.answer).length >= 2);
+    if (!answered.length) return { overall_score: null, summary: "Not enough answers", question_feedback: [], mode: "heuristic" };
+    const depth = answered.reduce((a, e) => a + Number((e.analysis ?? {}).depth ?? 0), 0) / answered.length;
+    return {
+      overall_score: Math.round(depth * 10), technical_score: Math.round(depth * 10), communication_score: 60, problem_solving_score: 50,
+      relevance_score: 60, summary: `Answered ${answered.length} of ${req.exchanges.length}`, strengths: ["s"], improvements: ["i"],
+      missing_concepts: ["trade-offs"], follow_up_prep: ["p"], delivery: {}, mode: "heuristic", answered: answered.length, asked: req.exchanges.length,
+      question_feedback: req.exchanges.map((e, i) => ({ index: i, question: e.question, topic: e.topic, score: 50, feedback: "f", evidence: [], missing: [] })),
+    };
+  }
+  async tts(text: string): Promise<TtsAudio> {
+    this.log("tts", text);
+    if (!this.ttsEnabled) throw new HttpError(503, "TTS is not configured");
+    return { audio: Buffer.from("RIFF0000WAVEfake"), contentType: "audio/wav" };
   }
 }

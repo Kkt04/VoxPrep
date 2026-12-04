@@ -105,11 +105,19 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 }
 
-export async function apiFetchBlob(path: string): Promise<Blob> {
+export async function apiFetchBlob(path: string, init: { method?: "GET" | "POST"; signal?: AbortSignal } = {}): Promise<Blob> {
   const token = getToken();
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method: init.method ?? "GET",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      signal: init.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    throw new ApiError(0, "Unable to reach the VoxPrep API server.");
+  }
   if (res.status === 401) {
     clearToken();
     if (typeof window !== "undefined") window.location.href = "/login";

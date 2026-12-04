@@ -76,6 +76,33 @@ class VoskAdapter(ASRAdapter):
         return json.loads(rec.FinalResult()).get("text", ""), language
 
 
+class GroqWhisperAdapter(ASRAdapter):
+    """Hosted Whisper on Groq (OpenAI-compatible /audio/transcriptions). Fast enough for turn-by-turn
+    conversation. Needs GROQ_API_KEY plus a model id in config.model or GROQ_ASR_MODEL."""
+    provider = "groq_whisper"
+
+    def _transcribe(self, audio_path, language):
+        import httpx
+        from app.services.llm.groq_service import GroqService
+        s = get_settings()
+        model = self.config.get("model") or s.groq_asr_model
+        if not s.groq_api_key or not model:
+            raise EngineNotInstalled("Groq Whisper is not configured: set GROQ_API_KEY and GROQ_ASR_MODEL")
+        data = {"model": model, "response_format": "json", "temperature": "0"}
+        if language:
+            data["language"] = language
+        with open(audio_path, "rb") as fh, httpx.Client(transport=GroqService.default_transport, timeout=60.0) as client:
+            r = client.post(
+                f"{s.groq_base_url.rstrip('/')}/audio/transcriptions",
+                headers={"Authorization": f"Bearer {s.groq_api_key}"},
+                data=data,
+                files={"file": (os.path.basename(audio_path), fh, "audio/wav")},
+            )
+        if r.status_code >= 400:
+            raise RuntimeError(f"Groq transcription failed (HTTP {r.status_code})")
+        return str(r.json().get("text", "")), language
+
+
 class MockAdapter(ASRAdapter):
     """Deterministic fake used ONLY in tests/demo (ALLOW_MOCK_ASR=1). Never counts as a real model."""
     provider = "mock"
@@ -89,13 +116,14 @@ class MockAdapter(ASRAdapter):
         return text, language
 
 
-REGISTRY = {"faster_whisper": FasterWhisperAdapter, "vosk": VoskAdapter, "mock": MockAdapter}
+REGISTRY = {"faster_whisper": FasterWhisperAdapter, "vosk": VoskAdapter, "groq_whisper": GroqWhisperAdapter, "mock": MockAdapter}
 
 
 def provider_availability() -> dict[str, bool]:
     return {
         "faster_whisper": importlib.util.find_spec("faster_whisper") is not None,
         "vosk": importlib.util.find_spec("vosk") is not None,
+        "groq_whisper": bool(get_settings().groq_api_key and get_settings().groq_asr_model),
         "mock": get_settings().allow_mock_asr,
     }
 

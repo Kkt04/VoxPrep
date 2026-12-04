@@ -24,5 +24,5 @@ def test_health_shape(client, auth):
     assert r.status_code == 200
     j = r.json()
     assert j["status"] == "ok" and j["groq_configured"] is False and j["groq_model"] == ""
-    assert set(j["asr_providers"]) == {"faster_whisper", "vosk", "mock"} and j["asr_providers"]["mock"] is True
+    assert set(j["asr_providers"]) == {"faster_whisper", "vosk", "groq_whisper", "mock"} and j["asr_providers"]["mock"] is True
     assert j["vad"] in ("webrtc", "energy")

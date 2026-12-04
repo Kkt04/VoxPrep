@@ -37,6 +37,13 @@ const config: Config = {
           soft: v("danger-soft"),
           line: v("danger-line"),
         },
+        accent: {
+          DEFAULT: v("accent"),
+          strong: v("accent-strong"),
+          ink: v("accent-ink"),
+          soft: v("accent-soft"),
+          tint: v("accent-tint"),
+        },
         note: v("note"),
         overlay: v("overlay"),
         surface: {
@@ -58,12 +65,24 @@ const config: Config = {
         },
       },
       borderRadius: {
-        card: "14px",
-        control: "10px",
+        card: "16px",
+        control: "11px",
+        input: "10px",
+        modal: "18px",
       },
       boxShadow: {
-        card: "0 1px 2px rgb(15 23 42 / 0.05)",
-        pop: "0 16px 40px -16px rgb(0 0 0 / 0.35), 0 2px 6px rgb(0 0 0 / 0.08)",
+        card: "0 1px 2px rgb(21 24 39 / 0.05), 0 1px 1px rgb(21 24 39 / 0.03)",
+        "card-hover": "0 14px 32px -16px rgb(49 85 184 / 0.28), 0 4px 10px -6px rgb(109 69 217 / 0.18)",
+        pop: "0 24px 56px -20px rgb(0 0 0 / 0.38), 0 2px 8px rgb(0 0 0 / 0.08)",
+        glow: "var(--glow-brand)",
+      },
+      backgroundImage: {
+        brand: "var(--grad-brand)",
+        "brand-strong": "var(--grad-brand-strong)",
+        "brand-soft": "var(--grad-brand-soft)",
+      },
+      transitionTimingFunction: {
+        spring: "cubic-bezier(0.34, 1.56, 0.64, 1)",
       },
     },
   },
