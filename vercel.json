@@ -8,10 +8,10 @@
     "server": {
       "root": "server",
       "framework": "express",
-      "entrypoint": "src/index.ts",
+      "entrypoint": "index.cjs",
       "functions": {
-        "src/index.ts": {
-          "includeFiles": "{drizzle/**,package.json}"
+        "index.cjs": {
+          "includeFiles": "{drizzle/**,dist/vercel.cjs}"
         }
       },
       "bindings": [

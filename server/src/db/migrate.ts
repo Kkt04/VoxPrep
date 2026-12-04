@@ -10,7 +10,10 @@ import { connect, disconnect } from "./client.js";
 /** Locate server/drizzle from both `src/db` (tsx) and `dist/src/db` (compiled). */
 function findMigrationsDir(): string {
   if (process.env.MIGRATIONS_DIR) return resolve(process.env.MIGRATIONS_DIR);
-  let dir = dirname(fileURLToPath(import.meta.url));
+  for (const candidate of [resolve(process.cwd(), "drizzle"), resolve(process.cwd(), "server/drizzle")]) {
+    if (existsSync(resolve(candidate, "meta/_journal.json"))) return candidate;
+  }
+  let dir = typeof __dirname === "string" ? __dirname : dirname(fileURLToPath(import.meta.url));
   for (let i = 0; i < 5; i++) {
     const candidate = resolve(dir, "drizzle");
     if (existsSync(resolve(candidate, "meta/_journal.json"))) return candidate;
@@ -32,7 +35,7 @@ export async function runMigrations(databaseUrl: string): Promise<void> {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (typeof import.meta?.url === "string" && import.meta.url && process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   runMigrations(config().databaseUrl)
     .then(() => console.log("migrations applied"))
     .catch((e) => {

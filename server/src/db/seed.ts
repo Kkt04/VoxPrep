@@ -158,7 +158,7 @@ export async function ensureAdmin(email: string, password: string): Promise<void
   });
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (typeof import.meta?.url === "string" && import.meta.url && process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   connect(config().databaseUrl);
   const [, , cmd, email, password] = process.argv;
   const job = cmd === "admin" && email && password ? ensureAdmin(email, password) : seedDefaults();
