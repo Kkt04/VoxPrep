@@ -13,7 +13,7 @@ import { extname } from "node:path";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { Router } from "express";
 import { z } from "zod";
-import { upload } from "../app.js";
+import { upload } from "../createApp.js";
 import { config } from "../config.js";
 import { db } from "../db/client.js";
 import { liveInterviewMessages, liveInterviewSessions, questionBank } from "../db/schema/index.js";

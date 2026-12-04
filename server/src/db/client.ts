@@ -12,8 +12,9 @@ let instance: DB | null = null;
 
 export function connect(databaseUrl: string): DB {
   if (instance) return instance;
-  const max = Number(process.env.PG_POOL_MAX ?? 10);
-  pool = new pg.Pool({ connectionString: databaseUrl, max });
+  const max = Number(process.env.PG_POOL_MAX ?? (process.env.VERCEL === "1" ? 5 : 10));
+  const ssl = process.env.PG_SSL_NO_VERIFY === "1" ? { rejectUnauthorized: false } : undefined;
+  pool = new pg.Pool({ connectionString: databaseUrl, max, ...(ssl ? { ssl } : {}) });
   pool.on("error", (err) => {
     logger.error({ event: "db_pool_error", err }, "PostgreSQL idle client error");
   });

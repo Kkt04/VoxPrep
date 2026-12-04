@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 import pg from "pg";
 import request from "supertest";
 import { inject } from "vitest";
-import { createApp } from "../src/app.js";
+import { createApp } from "../src/createApp.js";
 import { resetConfig } from "../src/config.js";
 import { connect, db, disconnect } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";

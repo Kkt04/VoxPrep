@@ -12,7 +12,7 @@ import { extname } from "node:path";
 import { and, asc, avg, count, desc, eq, ilike, inArray, isNotNull, isNull, notInArray, or, type SQL } from "drizzle-orm";
 import { Router } from "express";
 import { z } from "zod";
-import { upload } from "../app.js";
+import { upload } from "../createApp.js";
 import { db } from "../db/client.js";
 import { practiceAttempts, questionBank } from "../db/schema/index.js";
 import { audit } from "../lib/audit.js";

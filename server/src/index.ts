@@ -1,5 +1,5 @@
 import express, { type Express } from "express";
-import { createApp } from "./app.js";
+import { createApp } from "./createApp.js";
 import { config } from "./config.js";
 import { connect, disconnect } from "./db/client.js";
 import { runMigrations } from "./db/migrate.js";

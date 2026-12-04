@@ -7,7 +7,7 @@ import { and, asc, count, desc, eq, inArray, notInArray, sql, type SQL } from "d
 import { Router, type Request } from "express";
 import { extname } from "node:path";
 import { z } from "zod";
-import { upload } from "../app.js";
+import { upload } from "../createApp.js";
 import { config } from "../config.js";
 import { db } from "../db/client.js";
 import {
