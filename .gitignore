@@ -18,3 +18,4 @@ backend/storage/*
 server/dist/
 # VS Code
 .vscode/
+.dev-logs/
