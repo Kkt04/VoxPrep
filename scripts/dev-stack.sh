@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
-# Runs the new VoxPrep stack for local development, next to (not instead of) the legacy backend:
-#   PostgreSQL :5433 (embedded, data in server/.pgdata) · ai-service :8001 · TypeScript API :4000
-# The web app then needs frontend/.env.local → NEXT_PUBLIC_API_URL=http://127.0.0.1:4000 (run `npm run dev` in frontend/).
-# Settings come from the root .env; the variables below override only what the new stack needs, so the
-# legacy backend (SQLite on :8000) keeps working from the same .env. Ctrl+C stops everything.
+# Runs PostgreSQL (:5433) + Python AI service (:8000) + TypeScript API (:4000) for local development.
+# Logs are written to .dev-logs/*.log. Ctrl+C stops everything.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LOG="$ROOT/.dev-logs"; mkdir -p "$LOG"
-PG_PORT="${LOCAL_PG_PORT:-5433}"; AI_PORT="${AI_PORT:-8001}"; API_PORT="${API_PORT:-4000}"
+PG_PORT="${LOCAL_PG_PORT:-5433}"; AI_PORT="${AI_PORT:-8000}"; API_PORT="${API_PORT:-4000}"
 
 export DATABASE_URL="${NEW_STACK_DATABASE_URL:-postgresql://voxprep:voxprep@127.0.0.1:$PG_PORT/voxprep}"
 export PYTHON_AI_SERVICE_URL="http://127.0.0.1:$AI_PORT"

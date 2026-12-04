@@ -8,9 +8,10 @@
     "server": {
       "root": "server",
       "framework": "express",
+      "entrypoint": "src/index.ts",
       "functions": {
         "src/index.ts": {
-          "includeFiles": "drizzle/**"
+          "includeFiles": "{drizzle/**,package.json}"
         }
       },
       "bindings": [

@@ -149,6 +149,28 @@ describe("overview, reports, system", () => {
     expect(s.status).toBe(200);
     expect(JSON.stringify(s.body)).not.toContain(process.env.AI_SERVICE_TOKEN!);
   });
+
+  it("activity logs are scoped for reviewers and blocked for candidates", async () => {
+    expect((await api().get("/api/staff/activity-logs").set(alice.h)).status).toBe(403);
+    const revLogs = await api().get("/api/staff/activity-logs").set(rev.h);
+    expect(revLogs.status).toBe(200);
+    expect(revLogs.body.scope).toBe("assigned");
+    // Reviewer should never see Bob's unassigned activity
+    const bobRefs = revLogs.body.items.filter(
+      (x: { user_id: number | null; resource: string }) => x.user_id === bob.id || x.resource === `candidate:${bob.id}`
+    );
+    expect(bobRefs).toHaveLength(0);
+    // Reviewer sees Alice's assigned activity (e.g., candidate_profile_viewed / candidate_note_added)
+    expect(
+      revLogs.body.items.some(
+        (x: { action: string; resource: string }) => x.action === "candidate_profile_viewed" && x.resource === `candidate:${alice.id}`
+      )
+    ).toBe(true);
+
+    const adminLogs = await api().get("/api/staff/activity-logs").set(admin.h);
+    expect(adminLogs.status).toBe(200);
+    expect(adminLogs.body.scope).toBe("all");
+  });
 });
 
 describe("candidate's own performance", () => {

@@ -1,6 +1,9 @@
+import logging
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from app.logging_config import log_event
 from app.services.interview.evaluator import evaluate_turn_answer, generate_session_questions, synthesize_report
 from app.services.llm.groq_service import GroqService, LLMNotConfigured, LLMUnavailable
 from app.services.workspace.parsing import analyze_jd_heuristic
@@ -91,9 +94,10 @@ def jd_analyze(body: JdIn):
     if GroqService.is_configured():
         try:
             res = GroqService().analyze_job_description(body.jd_text[:6000], body.resume_summary[:3000])
+            log_event(logging.INFO, "llm_jd_analyze", "JD analyzed via Groq")
             return res.model_dump() | {"analysis_mode": "groq"}
-        except LLMUnavailable:
-            pass
+        except LLMUnavailable as exc:
+            log_event(logging.WARNING, "llm_groq_fallback", "Groq unavailable for JD analysis; using heuristic", error=type(exc).__name__)
     return analyze_jd_heuristic(body.jd_text, body.resume_skills)
 
 
@@ -128,7 +132,7 @@ def session_questions(body: SessionQuestionsIn):
 
 @router.post("/evaluate")
 def evaluate(body: EvaluateIn):
-    return evaluate_turn_answer(
+    out = evaluate_turn_answer(
         question=body.question,
         topic=body.topic,
         answer_text=body.answer_text,
@@ -141,6 +145,8 @@ def evaluate(body: EvaluateIn):
         prompt=body.prompt.model_dump(),
         reference_answer=body.reference_answer,
     )
+    log_event(logging.INFO, "llm_evaluate", "Answer evaluated", evaluation_mode=out.get("evaluation_mode"), interview_mode=body.interview_mode)
+    return out
 
 
 @router.post("/report")

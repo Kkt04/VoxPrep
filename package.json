@@ -1,0 +1,26 @@
+{
+  "name": "voxprep-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VoxPrep AI — Next.js 15 + Express/Drizzle/PostgreSQL + FastAPI AI/Speech service",
+  "scripts": {
+    "dev": "node scripts/dev-all.mjs",
+    "dev:db": "npm --prefix server run db:local",
+    "dev:backend": "npm --prefix server run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:ai": "bash -lc 'PY=\"ai-service/.venv/bin/python\"; [ -x \"$PY\" ] || PY=python3; exec \"$PY\" -m uvicorn app.main:app --app-dir ai-service --host 127.0.0.1 --port 8000 --reload'",
+    "db:generate": "npm --prefix server run db:generate",
+    "db:migrate": "npm --prefix server run db:migrate",
+    "db:studio": "npm --prefix server run db:studio",
+    "db:seed": "npm --prefix server run db:seed",
+    "db:status": "npm --prefix server run db:status",
+    "db:reset": "npm --prefix server run db:reset",
+    "logs:backend": "tail -n 100 -f .dev-logs/server.log",
+    "logs:ai": "tail -n 100 -f .dev-logs/ai-service.log",
+    "logs:postgres": "tail -n 100 -f .dev-logs/postgres.log",
+    "logs:frontend": "tail -n 100 -f .dev-logs/frontend.log",
+    "test": "npm --prefix frontend test && bash -lc 'PY=\"ai-service/.venv/bin/python\"; [ -x \"$PY\" ] || PY=python3; exec \"$PY\" -m pytest -q ai-service/tests'",
+    "test:integration": "npm --prefix server test",
+    "build": "npm --prefix server run build && npm --prefix frontend run build"
+  }
+}

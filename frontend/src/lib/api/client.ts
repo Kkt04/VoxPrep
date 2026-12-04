@@ -4,7 +4,7 @@ const API_BASE = (
     ? rawApiBase
     : process.env.NODE_ENV === "production"
       ? ""
-      : "http://127.0.0.1:8000"
+      : "http://127.0.0.1:4000"
 ).replace(/\/$/, "");
 const TOKEN_KEY = "voxprep_access_token";
 

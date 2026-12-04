@@ -2,22 +2,20 @@
 
 ## Plan
 
-1. Define the Drizzle schema with the **same table and column names** as the SQLAlchemy models, so the data maps 1:1. Add PostgreSQL types (`jsonb`, `timestamptz`), FK `ON DELETE` rules, CHECK constraints, `updated_at` and `users.token_version`.
-2. Generate and review `server/drizzle/0000_initial_schema.sql`, then apply it to a fresh PostgreSQL.
-3. Port the routers to TypeScript, keeping the **REST contract identical**, so the frontend only changes its base URL.
-4. Reduce Python to a stateless AI service (`ai-service/`). DB lookups it used to do (prompts, question bank, claims, ASR model configs) move to TypeScript and are passed in requests.
-5. Import the existing SQLite data (`scripts/import-sqlite.ts`).
-6. Test against real PostgreSQL, then switch the frontend to `:4000` and retire `backend/` (routers, SQLAlchemy models, Alembic).
+1. Define the Drizzle schema with the **same table and column names** as the legacy SQLAlchemy models, adding PostgreSQL types (`jsonb`, `timestamptz`), FK `ON DELETE` rules, CHECK constraints, `updated_at`, and `users.token_version`.
+2. Generate and review SQL migrations under `server/drizzle/`, applied to PostgreSQL 17.
+3. Port all routers to TypeScript (`server/`), keeping the REST contract consistent.
+4. Isolate Python to a stateless AI/speech service (`ai-service/`). No SQLAlchemy models or Alembic migrations remain.
+5. Import legacy SQLite data (`server/scripts/import-sqlite.ts`, reading `backend/voxprep.db` read-only).
+6. Switch the frontend to `server/` (`:4000` locally, same-origin `/api` on Vercel) and retire obsolete SQLAlchemy/Alembic source files while preserving `backend/voxprep.db` for data import.
 
 ## Status
 
 | Step | Status |
 |---|---|
-| Drizzle schema (28 tables) + migration generated, reviewed, applied on PostgreSQL 17.12 | Done (51 FKs, 16 CHECKs) |
-| Auth (register in a transaction, login, logout revocation, RBAC, rate limiting) | Done; 15 tests on real PostgreSQL |
-| Admin router | Done; 20 tests on real PostgreSQL |
-| Workspace, interviews, ML-lab routers | In progress |
-| Python `ai-service/` | In progress |
-| SQLite → PostgreSQL import | Script done; verified on a throwaway DB (all row counts match, IDs/sequences/files preserved). Not yet applied to the main `voxprep` DB |
-| Frontend switched to the TS API | Pending (still pointing at the Python backend until the port passes end-to-end tests) |
-| Removal of `backend/` SQLAlchemy/Alembic | Pending |
+| Drizzle schema (34 tables) + migrations `0000`–`0003` | Done (applied and verified against PostgreSQL 17.12) |
+| Auth, Workspace, Questions, Interviews, Live Video Interviews, Staff, Admin, ML-lab routers | Done (116 integration tests passing on real PostgreSQL) |
+| Stateless Python `ai-service/` (FastAPI, zero DB) | Done (99 pytest tests passing) |
+| SQLite → PostgreSQL importer (`db:import-sqlite`) | Done; preserves IDs, sequences, and files (`backend/voxprep.db` retained intact) |
+| Frontend switched to TypeScript API (`:4000` dev / same-origin prod) | Done |
+| Obsolete SQLAlchemy & Alembic source code removed | Done (`backend/app`, `backend/alembic` removed; `backend/voxprep.db` preserved) |

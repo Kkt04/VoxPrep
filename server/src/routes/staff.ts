@@ -7,7 +7,7 @@
  *  - candidate: 403 on every route here.
  */
 import { extname } from "node:path";
-import { and, asc, count, desc, eq, inArray, isNotNull, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, lte, or, type SQL } from "drizzle-orm";
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/client.js";
@@ -316,6 +316,10 @@ export function staffRouter(): Router {
       const evidenced = new Set(perf.topics.map((t) => t.topic.toLowerCase()));
       const unpractised = cvSkills.filter((s) => !evidenced.has(s.toLowerCase())).slice(0, 8);
       const weak = perf.topics.filter((t) => t.avg_score < 60).map((t) => t.topic).slice(0, 5);
+      await audit(user.id, "candidate_profile_viewed", `candidate:${cand.id}`, "", undefined, {
+        role: user.role,
+        metadata: { viewer_role: user.role },
+      });
 
       res.json({
         candidate: { id: cand.id, name: cand.name, email: cand.email, is_active: cand.isActive, joined_at: iso(cand.createdAt) },
@@ -733,6 +737,104 @@ export function staffRouter(): Router {
       if (!a) throw new HttpError(404, "Assignment not found");
       await audit(user.id, "reviewer_unassigned", `candidate:${a.candidateId}`, `reviewer:${a.reviewerId}`);
       res.json({ deleted: true });
+    })
+  );
+
+  // ---------- activity logs (admin: all; reviewer: assigned candidates only) ----------
+  r.get(
+    "/activity-logs",
+    ah(async (req, res) => {
+      const user = me(req);
+      const qs = parse(
+        z.object({
+          action: z.string().optional(),
+          role: z.string().optional(),
+          user_q: z.string().optional(),
+          from: z.string().optional(),
+          to: z.string().optional(),
+          limit: z.coerce.number().int().min(1).max(200).default(100),
+          offset: z.coerce.number().int().min(0).default(0),
+        }),
+        req.query
+      );
+
+      const ids = await scopedIds(user);
+      if (ids !== null && ids.length === 0) {
+        return void res.json({ items: [], total: 0, scope: "assigned" });
+      }
+
+      const conds: SQL[] = [];
+      if (ids !== null) {
+        const strIds = ids.map(String);
+        const candRefs = ids.map((id) => `candidate:${id}`);
+        conds.push(
+          or(
+            inArray(auditLogs.userId, ids),
+            and(eq(auditLogs.resourceType, "candidate"), inArray(auditLogs.resourceId, strIds))!,
+            inArray(auditLogs.detail, candRefs)
+          )!
+        );
+      }
+      if (qs.action?.trim()) conds.push(eq(auditLogs.action, qs.action.trim()));
+      if (qs.role?.trim()) {
+        const roleVal = qs.role.trim();
+        conds.push(or(eq(auditLogs.userRole, roleVal), and(eq(auditLogs.userRole, ""), eq(users.role, roleVal)))!);
+      }
+      if (qs.user_q?.trim()) {
+        const qStr = `%${qs.user_q.trim()}%`;
+        conds.push(or(ilike(users.name, qStr), ilike(users.email, qStr))!);
+      }
+      if (qs.from?.trim()) {
+        const d = new Date(qs.from.trim());
+        if (!Number.isNaN(d.getTime())) conds.push(gte(auditLogs.createdAt, d));
+      }
+      if (qs.to?.trim()) {
+        const d = new Date(qs.to.trim());
+        if (!Number.isNaN(d.getTime())) {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(qs.to.trim())) d.setUTCHours(23, 59, 59, 999);
+          conds.push(lte(auditLogs.createdAt, d));
+        }
+      }
+
+      const where = conds.length ? and(...conds) : undefined;
+      const [totalRow] = await db()
+        .select({ n: count() })
+        .from(auditLogs)
+        .leftJoin(users, eq(users.id, auditLogs.userId))
+        .where(where);
+      const rows = await db()
+        .select({
+          l: auditLogs,
+          userName: users.name,
+          userEmail: users.email,
+          currentRole: users.role,
+        })
+        .from(auditLogs)
+        .leftJoin(users, eq(users.id, auditLogs.userId))
+        .where(where)
+        .orderBy(desc(auditLogs.id))
+        .offset(qs.offset)
+        .limit(qs.limit);
+
+      res.json({
+        scope: ids === null ? "all" : "assigned",
+        total: Number(totalRow?.n ?? 0),
+        items: rows.map(({ l, userName, userEmail, currentRole }) => ({
+          id: l.id,
+          user_id: l.userId,
+          user_name: userName ?? null,
+          user_email: userEmail ?? null,
+          user_role: l.userRole || currentRole || "",
+          action: l.action,
+          label: ACTION_LABELS[l.action] ?? l.action.replace(/_/g, " "),
+          resource: l.resource,
+          resource_type: l.resourceType,
+          resource_id: l.resourceId,
+          detail: l.detail,
+          metadata: l.metadata,
+          at: iso(l.createdAt),
+        })),
+      });
     })
   );
 

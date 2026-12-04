@@ -338,14 +338,25 @@ describe("audit logs", () => {
     expect(r.body.some((x: { action: string }) => x.action === "login")).toBe(true);
     const ids = r.body.map((x: { id: number }) => x.id);
     expect(ids).toEqual([...ids].sort((a, b) => b - a));
-    expect(r.body[0]).toEqual({
+    expect(r.body[0]).toMatchObject({
       id: expect.any(Number),
       user_id: expect.anything(),
+      user_role: expect.any(String),
       action: expect.any(String),
       resource: expect.any(String),
+      resource_type: expect.any(String),
+      resource_id: expect.any(String),
       detail: expect.any(String),
+      metadata: expect.any(Object),
       at: expect.any(String),
     });
+    const byRole = await api().get("/api/admin/audit-logs?role=admin").set(admin.h);
+    expect(byRole.status).toBe(200);
+    expect(byRole.body.every((x: { user_role: string }) => x.user_role === "admin")).toBe(true);
+    const byUser = await api().get(`/api/admin/audit-logs?user_q=${encodeURIComponent(admin.email)}`).set(admin.h);
+    expect(byUser.status).toBe(200);
+    expect(byUser.body.length).toBeGreaterThan(0);
+    expect(byUser.headers["x-request-id"]).toBeTruthy();
     const f = await api().get("/api/admin/audit-logs?action=login&limit=2&offset=1").set(admin.h);
     expect(f.body.length).toBeLessThanOrEqual(2);
     expect(f.body.every((x: { action: string }) => x.action === "login")).toBe(true);

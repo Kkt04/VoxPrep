@@ -18,6 +18,7 @@ import { practiceAttempts, questionBank } from "../db/schema/index.js";
 import { audit } from "../lib/audit.js";
 import { isStaff, me, requireAuth, requireRoles, type AuthUser } from "../lib/auth.js";
 import { ah, HttpError, intParam, iso, parse, round } from "../lib/http.js";
+import { logger } from "../lib/logger.js";
 import { checkSize } from "../lib/storage.js";
 import { ai, type Json } from "../services/aiClient.js";
 import { registeredAsrConfig } from "../services/interviewService.js";
@@ -394,6 +395,32 @@ export function questionsRouter(): Router {
           durationS: body.duration_s ?? null,
         })
         .returning();
+      await audit(
+        user.id,
+        "practice_answer_submitted",
+        `question:${q.id}`,
+        `source=${source},score=${Math.round(row.overallScore)}`,
+        undefined,
+        {
+          role: user.role,
+          metadata: {
+            attempt_id: row.id,
+            source,
+            overall_score: row.overallScore,
+            evaluation_mode: row.evaluationMode,
+          },
+        }
+      );
+      logger.info(
+        {
+          event: "practice_attempt_submitted",
+          questionId: q.id,
+          attemptId: row.id,
+          source,
+          evaluationMode: row.evaluationMode,
+        },
+        "Practice answer evaluated and saved"
+      );
       const mine = await myStats(user.id, [q.id]);
       res.status(201).json({
         attempt: attemptDict(row),

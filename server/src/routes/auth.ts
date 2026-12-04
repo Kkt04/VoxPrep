@@ -8,6 +8,7 @@ import { DEMO_ACCOUNTS } from "../db/seed.js";
 import { audit } from "../lib/audit.js";
 import { me, requireAuth } from "../lib/auth.js";
 import { ah, HttpError, isUniqueViolation, parse } from "../lib/http.js";
+import { logger } from "../lib/logger.js";
 import { enforce, failedLoginLimiter, registerLimiter } from "../lib/rateLimit.js";
 import { createToken, hashPassword, verifyPassword } from "../lib/security.js";
 
@@ -43,12 +44,16 @@ export function authRouter() {
             .values({ email, name: body.name, passwordHash: hashPassword(body.password), role: "candidate" })
             .returning();
           await tx.insert(candidateProfiles).values({ userId: created.id });
-          await audit(created.id, "register", `user:${created.id}`, "", tx);
+          await audit(created.id, "register", `user:${created.id}`, "", tx, { role: created.role });
           return created;
         });
+        logger.info({ event: "auth_register", targetUserId: u.id, role: u.role }, "User registered");
         res.status(201).json({ id: u.id, email: u.email, role: u.role });
       } catch (e) {
-        if (isUniqueViolation(e)) throw new HttpError(409, "Email already registered");
+        if (isUniqueViolation(e)) {
+          logger.warn({ event: "auth_register_conflict" }, "Registration rejected: email exists");
+          throw new HttpError(409, "Email already registered");
+        }
         throw e;
       }
     })
@@ -64,11 +69,13 @@ export function authRouter() {
       const [u] = await db().select().from(users).where(eq(users.email, email)).limit(1);
       if (!u || !u.isActive || !verifyPassword(body.password, u.passwordHash)) {
         failedLoginLimiter().hit(key);
-        await audit(u?.id ?? null, "login_failed", email);
+        await audit(u?.id ?? null, "login_failed", email, "", undefined, { role: u?.role ?? "" });
+        logger.warn({ event: "auth_login_failed", targetUserId: u?.id ?? null }, "Login failed");
         throw new HttpError(401, "Invalid credentials");
       }
       failedLoginLimiter().reset(key);
-      await audit(u.id, "login", `user:${u.id}`);
+      await audit(u.id, "login", `user:${u.id}`, "", undefined, { role: u.role });
+      logger.info({ event: "auth_login_success", targetUserId: u.id, role: u.role }, "User logged in");
       const token = createToken(u.id, u.role, u.tokenVersion, body.remember_me ? 60 * 24 * 7 : undefined);
       res.json({ access_token: token, token_type: "bearer", role: u.role });
     })
@@ -105,7 +112,8 @@ export function authRouter() {
         .update(users)
         .set({ tokenVersion: sql`${users.tokenVersion} + 1` })
         .where(eq(users.id, u.id));
-      await audit(u.id, "logout", `user:${u.id}`);
+      await audit(u.id, "logout", `user:${u.id}`, "", undefined, { role: u.role });
+      logger.info({ event: "auth_logout", targetUserId: u.id, role: u.role }, "User logged out");
       res.json({ logged_out: true });
     })
   );

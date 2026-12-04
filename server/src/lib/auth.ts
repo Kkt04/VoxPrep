@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from "express";
 import { db } from "../db/client.js";
 import { users } from "../db/schema/index.js";
 import { HttpError } from "./http.js";
+import { logger, setRequestUser } from "./logger.js";
 import { decodeToken } from "./security.js";
 
 export type Role = "candidate" | "reviewer" | "admin";
@@ -32,9 +33,16 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     const id = Number(claims.sub);
     if (!Number.isInteger(id)) return next(new HttpError(401, "Invalid or expired token"));
     const [u] = await db().select().from(users).where(eq(users.id, id)).limit(1);
-    if (!u || !u.isActive) return next(new HttpError(401, "User inactive or missing"));
-    if ((claims.tv ?? 0) !== u.tokenVersion) return next(new HttpError(401, "Session has been revoked"));
+    if (!u || !u.isActive) {
+      logger.warn({ action: "auth_token_rejected", reason: "user_inactive_or_missing", targetUserId: id }, "Authentication rejected");
+      return next(new HttpError(401, "User inactive or missing"));
+    }
+    if ((claims.tv ?? 0) !== u.tokenVersion) {
+      logger.warn({ action: "auth_token_rejected", reason: "session_revoked", targetUserId: u.id }, "Authentication rejected");
+      return next(new HttpError(401, "Session has been revoked"));
+    }
     req.user = u;
+    setRequestUser(u.id, u.role);
     next();
   } catch (e) {
     next(e);

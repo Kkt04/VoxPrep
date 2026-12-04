@@ -9,6 +9,7 @@
 import { config } from "../config.js";
 import type { LivePlan, LiveTopic } from "../db/schema/liveInterviews.js";
 import { HttpError } from "../lib/http.js";
+import { getRequestId, logger } from "../lib/logger.js";
 
 export type Json = Record<string, unknown>;
 
@@ -281,12 +282,15 @@ class HttpAiClient implements AiClient {
   private async call<T>(path: string, init: { json?: unknown; form?: FormData; timeoutMs?: number; query?: string } = {}): Promise<T> {
     const c = config();
     const headers: Record<string, string> = { "X-Service-Token": c.aiServiceToken };
+    const reqId = getRequestId();
+    if (reqId) headers["X-Request-Id"] = reqId;
     let body: BodyInit | undefined;
     if (init.form) body = init.form;
     else if (init.json !== undefined) {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(init.json);
     }
+    const start = Date.now();
     let res: Response;
     try {
       res = await fetch(`${c.aiServiceUrl}${path}${init.query ?? ""}`, {
@@ -296,14 +300,18 @@ class HttpAiClient implements AiClient {
         signal: AbortSignal.timeout(init.timeoutMs ?? 120_000),
       });
     } catch (e) {
+      logger.error({ event: "ai_service_request_failed", path, durationMs: Date.now() - start, err: (e as Error).message }, "AI service unreachable");
       throw new HttpError(503, `AI service unreachable at ${c.aiServiceUrl} (${(e as Error).name})`);
     }
+    const durationMs = Date.now() - start;
     const data = (await res.json().catch(() => ({}))) as { detail?: unknown };
     if (!res.ok) {
       // 4xx from the AI service are input problems (e.g. undecodable audio) and pass through; 5xx become 502.
       const status = res.status >= 500 ? (res.status === 503 ? 503 : 502) : res.status;
+      logger.warn({ event: "ai_service_error", path, upstreamStatus: res.status, status, durationMs }, "AI service returned error");
       throw new HttpError(status, data?.detail ?? `AI service error ${res.status}`);
     }
+    logger.debug({ event: "ai_service_call", path, status: res.status, durationMs }, "AI service call completed");
     return data as T;
   }
 
@@ -388,21 +396,28 @@ class HttpAiClient implements AiClient {
   }
   async tts(text: string): Promise<TtsAudio> {
     const c = config();
+    const headers: Record<string, string> = { "X-Service-Token": c.aiServiceToken, "Content-Type": "application/json" };
+    const reqId = getRequestId();
+    if (reqId) headers["X-Request-Id"] = reqId;
+    const start = Date.now();
     let res: Response;
     try {
       res = await fetch(`${c.aiServiceUrl}/v1/tts/synthesize`, {
         method: "POST",
-        headers: { "X-Service-Token": c.aiServiceToken, "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ text }),
         signal: AbortSignal.timeout(30_000),
       });
     } catch (e) {
+      logger.error({ event: "ai_service_tts_failed", durationMs: Date.now() - start, err: (e as Error).message }, "AI TTS unreachable");
       throw new HttpError(503, `AI service unreachable at ${c.aiServiceUrl} (${(e as Error).name})`);
     }
     if (!res.ok) {
       const data = (await res.json().catch(() => ({}))) as { detail?: unknown };
+      logger.warn({ event: "ai_service_tts_error", upstreamStatus: res.status, durationMs: Date.now() - start }, "AI TTS error");
       throw new HttpError(res.status === 503 ? 503 : 502, data?.detail ?? `TTS error ${res.status}`);
     }
+    logger.debug({ event: "ai_service_tts_ok", durationMs: Date.now() - start }, "AI TTS completed");
     return { audio: Buffer.from(await res.arrayBuffer()), contentType: res.headers.get("content-type") ?? "audio/wav" };
   }
 }

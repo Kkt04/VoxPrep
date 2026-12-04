@@ -204,6 +204,26 @@ export const staffApi = {
       items: Array<{ id: number; question_id: number; question_text: string; topic: string; difficulty: string; answer_text: string; overall_score: number; correct_concepts: string[]; missing_concepts: string[]; feedback: string; evaluation_mode: string; created_at: string }>;
     }>(`/api/staff/candidates/${cid}/practice`),
   activity: (cid: number) => apiRequest<{ items: Array<{ id: number; action: string; label: string; resource: string; at: string }> }>(`/api/staff/candidates/${cid}/activity`),
+  activityLogs: (p: { user_q?: string; role?: string; action?: string; from?: string; to?: string; limit?: number; offset?: number } = {}) =>
+    apiRequest<{
+      scope: "all" | "assigned";
+      total: number;
+      items: Array<{
+        id: number;
+        user_id: number | null;
+        user_name: string | null;
+        user_email: string | null;
+        user_role: string;
+        action: string;
+        label: string;
+        resource: string;
+        resource_type: string;
+        resource_id: string;
+        detail: string;
+        metadata: Record<string, unknown>;
+        at: string;
+      }>;
+    }>(`/api/staff/activity-logs?${qs(p)}`),
   notes: (cid: number) => apiRequest<{ items: Note[] }>(`/api/staff/candidates/${cid}/notes`),
   addNote: (cid: number, n: { kind: Note["kind"]; body: string; ratings?: Record<string, number> }) =>
     apiRequest<Note>(`/api/staff/candidates/${cid}/notes`, { method: "POST", body: JSON.stringify(n) }),

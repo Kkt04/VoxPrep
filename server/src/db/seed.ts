@@ -8,7 +8,7 @@ import { and, eq } from "drizzle-orm";
 import { config, demoAuthEnabled } from "../config.js";
 import { hashPassword } from "../lib/security.js";
 import { connect, db, disconnect } from "./client.js";
-import { appSettings, candidateProfiles, promptVersions, questionBank, users } from "./schema/index.js";
+import { appSettings, candidateProfiles, interviewSessions, interviewTurns, promptVersions, questionBank, reviewerAssignments, users } from "./schema/index.js";
 import { DEFAULT_PROMPTS, DEFAULT_SETTINGS, DEMO_ACCOUNTS, STARTER_QUESTIONS } from "./seedData.js";
 
 export { DEMO_ACCOUNTS };
@@ -51,6 +51,7 @@ export async function seedDemoUsers(): Promise<string[]> {
   if (!demoAuthEnabled(c)) return [];
   const hash = hashPassword(c.demoUserPassword);
   const out: string[] = [];
+  const ids: Record<string, number> = {};
   for (const a of DEMO_ACCOUNTS) {
     await db().transaction(async (tx) => {
       const [u] = await tx
@@ -58,9 +59,87 @@ export async function seedDemoUsers(): Promise<string[]> {
         .values({ email: a.email, name: a.name, role: a.role, passwordHash: hash, isActive: true })
         .onConflictDoUpdate({ target: users.email, set: { role: a.role, isActive: true, passwordHash: hash } })
         .returning();
+      ids[a.role] = u.id;
       await tx.insert(candidateProfiles).values({ userId: u.id }).onConflictDoNothing({ target: candidateProfiles.userId });
     });
     out.push(a.email);
+  }
+
+  const candId = ids.candidate;
+  const revId = ids.reviewer;
+  const adminId = ids.admin;
+  if (candId && revId) {
+    await db().transaction(async (tx) => {
+      await tx
+        .insert(reviewerAssignments)
+        .values({ reviewerId: revId, candidateId: candId, assignedBy: adminId ?? null })
+        .onConflictDoNothing({ target: [reviewerAssignments.reviewerId, reviewerAssignments.candidateId] });
+      const [prof] = await tx.select().from(candidateProfiles).where(eq(candidateProfiles.userId, candId)).limit(1);
+      if (prof && !prof.targetRole) {
+        await tx
+          .update(candidateProfiles)
+          .set({
+            headline: "Backend Engineer (Demo Account)",
+            targetRole: "Backend Developer",
+            experienceLevel: "intermediate",
+            yearsExperience: 3,
+            skills: ["TypeScript", "PostgreSQL", "Node.js", "Python", "REST APIs"],
+            preferredTopics: ["databases", "system design", "APIs"],
+            goals: "Prepare for senior backend architecture and SQL performance interviews",
+          })
+          .where(eq(candidateProfiles.id, prof.id));
+      }
+      const [existingSession] = await tx
+        .select({ id: interviewSessions.id })
+        .from(interviewSessions)
+        .where(eq(interviewSessions.userId, candId))
+        .limit(1);
+      if (!existingSession) {
+        const now = new Date();
+        const [session] = await tx
+          .insert(interviewSessions)
+          .values({
+            userId: candId,
+            title: "Demo: Backend Technical Round",
+            targetRole: "Backend Developer",
+            modes: [{ mode: "technical", count: 1, duration_minutes: 10 }],
+            difficulty: "intermediate",
+            status: "completed",
+            durationS: 145,
+            technicalScore: 78,
+            communicationScore: 82,
+            overallScore: 80,
+            skillScores: { databases: 80 },
+            reportSummary: "Development-only sample session demonstrating Drizzle-persisted evaluation and rubric scores.",
+            strengths: ["Explained B-tree lookup vs write amplification trade-offs clearly."],
+            improvements: ["Discuss composite index column ordering and selectivity."],
+            recommendedTopics: ["Indexing", "Query plans"],
+            evaluationMode: "deterministic",
+            completedAt: now,
+          })
+          .returning();
+        await tx.insert(interviewTurns).values({
+          sessionId: session.id,
+          turnIndex: 1,
+          interviewMode: "technical",
+          questionText: "What is a database index, and what trade-offs does adding one introduce?",
+          topic: "Databases",
+          difficulty: "intermediate",
+          groundedIn: "Demo seed data (development only)",
+          expectedConcepts: ["B-tree lookup", "write overhead", "storage cost"],
+          answerText: "An index uses a B-tree structure to speed up reads, at the cost of extra disk space and slower writes.",
+          technicalScore: 78,
+          communicationScore: 82,
+          overallScore: 80,
+          rubricScores: { technical_accuracy: 8, completeness: 7, depth: 8, clarity: 8 },
+          correctConcepts: ["B-tree lookup", "write overhead", "storage cost"],
+          missingConcepts: [],
+          feedback: "Solid foundational explanation of read/write trade-offs.",
+          evaluationMode: "deterministic",
+          answeredAt: now,
+        });
+      }
+    });
   }
   return out;
 }

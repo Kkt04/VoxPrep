@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
 import { config, isDev } from "./config.js";
 import { HttpError } from "./lib/http.js";
+import { logger, requestContext } from "./lib/logger.js";
 import { adminRouter } from "./routes/admin.js";
 import { authRouter } from "./routes/auth.js";
 import { interviewsRouter } from "./routes/interviews.js";
@@ -44,6 +46,32 @@ export function createApp() {
   app.use(express.json({ limit: "2mb" }));
   app.use(express.urlencoded({ extended: false, limit: "2mb" }));
 
+  // Request correlation ID + structured HTTP access log (never logs bodies, cookies, tokens, or uploads).
+  app.use((req, res, next) => {
+    const incoming = req.headers["x-request-id"];
+    const requestId = (Array.isArray(incoming) ? incoming[0] : incoming)?.trim() || randomUUID();
+    res.setHeader("X-Request-Id", requestId);
+    const start = Date.now();
+    requestContext.run({ requestId }, () => {
+      res.on("finish", () => {
+        const durationMs = Date.now() - start;
+        const status = res.statusCode;
+        const payload = {
+          event: "http_request",
+          method: req.method,
+          path: req.originalUrl.split("?")[0],
+          status,
+          durationMs,
+        };
+        if (status >= 500) logger.error(payload, "HTTP request failed");
+        else if (status >= 400) logger.warn(payload, "HTTP request error");
+        else if (req.path === "/health") logger.debug(payload, "Health check");
+        else logger.info(payload, "HTTP request completed");
+      });
+      next();
+    });
+  });
+
   app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
   });
@@ -74,7 +102,7 @@ export function createApp() {
     const e = err as { type?: string; status?: number };
     if (e?.type === "entity.parse.failed") return res.status(422).json({ detail: "Malformed JSON body" });
     if (e?.type === "entity.too.large") return res.status(413).json({ detail: "Request body too large" });
-    console.error(JSON.stringify({ lvl: "ERROR", path: req.path, method: req.method, err: String((err as Error)?.stack ?? err) }));
+    logger.error({ event: "http_unhandled_error", path: req.path, method: req.method, err }, "Unhandled server error");
     res.status(500).json({ detail: "Internal server error" });
   });
 

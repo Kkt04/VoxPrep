@@ -21,6 +21,7 @@ import type { LivePlan } from "../db/schema/liveInterviews.js";
 import { audit } from "../lib/audit.js";
 import { me, requireAuth } from "../lib/auth.js";
 import { ah, HttpError, intParam, parse, round } from "../lib/http.js";
+import { logger } from "../lib/logger.js";
 import { checkSize, discardFile, safeName, saveUpload, sendStoredFile } from "../lib/storage.js";
 import { ai, type InterviewerNextRes, type Json } from "../services/aiClient.js";
 import { registeredAsrConfig, storedAudio } from "../services/interviewService.js";
@@ -183,6 +184,7 @@ export function liveInterviewsRouter() {
         })
         .returning();
       await audit(user.id, "live_interview_created", `live_interview:${s.id}`, `${s.interviewType} · ${s.targetRole}`);
+      logger.info({ event: "live_interview_created", sessionId: s.id, interviewType: s.interviewType, engineMode: s.engineMode }, "Live video interview created");
       res.status(201).json(sessionPublic(s, []));
     })
   );
@@ -456,6 +458,7 @@ export function liveInterviewsRouter() {
         .where(eq(liveInterviewSessions.id, s.id))
         .returning();
       await audit(user.id, "live_interview_completed", `live_interview:${s.id}`, score !== null ? `score=${score}` : "not scored");
+      logger.info({ event: "live_interview_completed", sessionId: s.id, overallScore: score }, "Live video interview completed");
       res.json({ session: sessionPublic(u), report });
     })
   );

@@ -114,5 +114,10 @@ describe("practice attempts", () => {
     expect((await api().delete(`/api/workspace/question-bank/${q.id}`).set(admin.h)).status).toBe(409);
     const fresh = (await api().post("/api/workspace/question-bank").set(admin.h).send({ ...Q, topic: "Unused" })).body;
     expect((await api().delete(`/api/workspace/question-bank/${fresh.id}`).set(admin.h)).status).toBe(200);
+
+    // practice submission is recorded in audit logs with structured resource info
+    const logs = await api().get("/api/admin/audit-logs?action=practice_answer_submitted").set(admin.h);
+    expect(logs.status).toBe(200);
+    expect(logs.body.some((x: { resource: string; user_role: string }) => x.resource === `question:${q.id}` && x.user_role === "candidate")).toBe(true);
   });
 });

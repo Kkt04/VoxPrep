@@ -1,9 +1,11 @@
 import json
+import logging
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.api.audio import inspect_path
 from app.api.deps import AUDIO_EXT, read_upload, temp_file
+from app.logging_config import log_event
 from app.services.audio.analysis import AudioError
 from app.services.speech.adapters import EngineNotInstalled, get_adapter
 
@@ -39,9 +41,12 @@ async def transcribe(
         try:
             res = adapter.transcribe(path, language or None)
         except EngineNotInstalled as e:
+            log_event(logging.WARNING, "asr_engine_missing", "ASR engine not installed", provider=provider)
             raise HTTPException(503, str(e))
         except ValueError as e:
             raise HTTPException(422, str(e))
         except Exception as e:
+            log_event(logging.ERROR, "asr_transcribe_failed", "ASR transcription failed", provider=provider, error=type(e).__name__)
             raise HTTPException(502, f"ASR provider '{provider}' failed: {type(e).__name__}: {e}"[:500])
+    log_event(logging.INFO, "asr_transcribe_ok", "ASR transcription completed", provider=adapter.provider, latency_ms=round(res.latency_ms, 2))
     return {"text": res.text, "latency_ms": round(res.latency_ms, 2), "language": res.language, "provider": adapter.provider}

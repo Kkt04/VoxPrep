@@ -19,6 +19,7 @@ import {
 import { audit } from "../lib/audit.js";
 import { me, requireAuth, type AuthUser } from "../lib/auth.js";
 import { ah, HttpError, intParam, iso, parse, round } from "../lib/http.js";
+import { logger } from "../lib/logger.js";
 import { checkSize, discardFile, isBlobPath, safeName, saveUpload, sendStoredFile, assertInStorage } from "../lib/storage.js";
 import { ai } from "../services/aiClient.js";
 import {
@@ -659,6 +660,7 @@ export function workspaceRouter() {
           await audit(user.id, "resume_uploaded", `resume:${doc.id}`, safe, tx);
           return resumeDict(doc, claims.sort((a, b) => a.id - b.id));
         });
+        logger.info({ event: "cv_uploaded", resumeId: out.id, fileSize: file.buffer.length, claimsCount: out.claims.length }, "Candidate CV uploaded and parsed");
         res.status(201).json(out);
       } catch (e) {
         await discardFile(path); // no orphaned file when the DB write rolls back

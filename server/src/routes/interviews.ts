@@ -18,6 +18,7 @@ import {
 import { audit } from "../lib/audit.js";
 import { me, requireAuth, requireRoles } from "../lib/auth.js";
 import { ah, HttpError, intParam, iso, parse, round } from "../lib/http.js";
+import { logger } from "../lib/logger.js";
 import { checkSize, discardFile, safeName, saveUpload, sendStoredFile } from "../lib/storage.js";
 import { ai, type Json, type SpeechAnalysis } from "../services/aiClient.js";
 import {
@@ -334,6 +335,7 @@ export function interviewsRouter() {
         await audit(user.id, "interview_started", `interview:${s.id}`, s.targetRole, tx);
         return s;
       });
+      logger.info({ event: "interview_created", sessionId: session.id, difficulty: session.difficulty }, "Interview session created");
       res.status(201).json(await sessionDetail(session));
     })
   );
@@ -562,6 +564,17 @@ export function interviewsRouter() {
           return { updated, followup, newDur };
         });
 
+        logger.info(
+          {
+            event: "interview_turn_evaluated",
+            sessionId: session.id,
+            turnId: result.updated.id,
+            hasAudio: Boolean(audioPath),
+            asrProvider: usedProvider || null,
+            evaluationMode: result.updated.evaluationMode,
+          },
+          "Interview turn evaluated"
+        );
         res.json({
           turn: await turnDict(result.updated, { includeWaveform: true }),
           followup_turn: result.followup ? await turnDict(result.followup) : null,
@@ -778,6 +791,9 @@ export function interviewsRouter() {
         return u;
       });
       const final = done ?? (await getSessionFor(user, session.id));
+      if (done) {
+        logger.info({ event: "interview_completed", sessionId: done.id, overallScore: done.overallScore }, "Interview session completed");
+      }
       res.json(await sessionDetail(final));
     })
   );

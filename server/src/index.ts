@@ -4,6 +4,7 @@ import { config } from "./config.js";
 import { connect, disconnect } from "./db/client.js";
 import { runMigrations } from "./db/migrate.js";
 import { seedDefaults } from "./db/seed.js";
+import { logger } from "./lib/logger.js";
 import { ai } from "./services/aiClient.js";
 import { purgeExpiredLiveRecordings } from "./services/liveInterview.js";
 
@@ -58,23 +59,31 @@ async function main() {
   if (process.env.MIGRATE_ON_START === "1") await runMigrations(c.databaseUrl);
   await seedDefaults();
   const server = createApp().listen(c.port, () => {
-    console.log(`VoxPrep API listening on http://127.0.0.1:${c.port} (env=${c.appEnv})`);
+    logger.info({ event: "server_started", port: c.port, env: c.appEnv }, `VoxPrep API listening on http://127.0.0.1:${c.port}`);
   });
   ai()
     .health()
-    .then((h) => console.log(`AI service ok at ${c.aiServiceUrl}: groq=${h.groq_configured} asr=${JSON.stringify(h.asr_providers)}`))
-    .catch((e) => console.warn(`AI service not reachable at ${c.aiServiceUrl}: ${(e as Error).message}`));
+    .then((h) =>
+      logger.info(
+        { event: "ai_service_connected", url: c.aiServiceUrl, groqConfigured: h.groq_configured, asrProviders: h.asr_providers },
+        "AI service reachable"
+      )
+    )
+    .catch((e) => logger.warn({ event: "ai_service_unreachable", url: c.aiServiceUrl, err: (e as Error).message }, "AI service not reachable"));
   // Retention: delete consented interview recordings once LIVE_RECORDING_RETENTION_DAYS has passed.
   const purge = () =>
     purgeExpiredLiveRecordings()
-      .then((n) => n && console.log(`Retention: deleted ${n} expired interview recording(s)`))
-      .catch((e) => console.warn(`Retention purge failed: ${(e as Error).message}`));
+      .then((n) => n && logger.info({ event: "retention_purge_complete", deletedCount: n }, "Purged expired interview recordings"))
+      .catch((e) => logger.warn({ event: "retention_purge_failed", err: (e as Error).message }, "Retention purge failed"));
   void purge();
   const purgeTimer = setInterval(purge, 6 * 60 * 60 * 1000);
   purgeTimer.unref();
-  const shutdown = () => server.close(() => disconnect().then(() => process.exit(0)));
-  process.on("SIGINT", shutdown);
-  process.on("SIGTERM", shutdown);
+  const shutdown = (signal: string) => {
+    logger.info({ event: "server_shutdown", signal }, "Shutting down VoxPrep API");
+    server.close(() => disconnect().then(() => process.exit(0)));
+  };
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
 }
 
 if (process.env.VERCEL !== "1") {

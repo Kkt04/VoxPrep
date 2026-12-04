@@ -40,7 +40,7 @@ Existing tables were reused instead of being duplicated.
 | PromptVersions | `prompt_versions` (unique name+version, family CHECK) |
 | InterviewerQATests | `interviewer_qa_tests` |
 | RegressionReports | `regression_reports` |
-| ActivityLogs / AuditLogs | `audit_logs` (indexed by user, action, created_at) |
+| `AuditLogs / ActivityLogs` | `audit_logs` (`user_id`, `user_role`, `action`, `resource`, `resource_type`, `resource_id`, `detail`, `metadata` jsonb, `created_at`; indexed by user, role, action, resource_type, created_at) |
 | PracticeAttempts | `practice_attempts` (user → question; scores CHECK 0–100; source typed/audio; evaluator mode recorded) |
 | ReviewerAssignments (candidate) | `reviewer_assignments` (unique reviewer+candidate; CHECK reviewer ≠ candidate). Distinct from `qa_assignments`, which assign datasets. |
 | CandidateReviews | `candidate_reviews` (one row per candidate; status CHECK) |
@@ -61,8 +61,10 @@ Existing tables were reused instead of being duplicated.
 cd server
 npm run db:generate -- --name <change>   # schema/*.ts → new SQL file in server/drizzle/ (review it!)
 npm run db:migrate                       # apply pending migrations (records in drizzle.__drizzle_migrations)
+npm run db:status                        # inspect DB connection, applied migrations, and row counts
 npm run db:push                          # DEV ONLY: sync schema without a migration file; never in production
 npm run db:studio                        # browse data
+npm run db:reset                         # DEV ONLY (refuses APP_ENV=production): drop, migrate, and seed
 ```
 
 - `drizzle/0000_initial_schema.sql`: 28 tables, 51 foreign keys, 16 CHECK constraints. It was reviewed and applied to a fresh PostgreSQL 17.12. The test suite applies it to a new database for every test file.

@@ -1,5 +1,6 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
+import { logger } from "../lib/logger.js";
 import * as schema from "./schema/index.js";
 
 export type DB = NodePgDatabase<typeof schema>;
@@ -11,8 +12,13 @@ let instance: DB | null = null;
 
 export function connect(databaseUrl: string): DB {
   if (instance) return instance;
-  pool = new pg.Pool({ connectionString: databaseUrl, max: Number(process.env.PG_POOL_MAX ?? 10) });
+  const max = Number(process.env.PG_POOL_MAX ?? 10);
+  pool = new pg.Pool({ connectionString: databaseUrl, max });
+  pool.on("error", (err) => {
+    logger.error({ event: "db_pool_error", err }, "PostgreSQL idle client error");
+  });
   instance = drizzle(pool, { schema });
+  logger.info({ event: "db_connected", poolMax: max }, "PostgreSQL pool initialized");
   return instance;
 }
 
@@ -25,6 +31,7 @@ export async function disconnect(): Promise<void> {
   await pool?.end();
   pool = null;
   instance = null;
+  logger.info({ event: "db_disconnected" }, "PostgreSQL pool closed");
 }
 
 export { schema };

@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { config } from "../config.js";
+import { logger } from "../lib/logger.js";
 import { connect, disconnect } from "./client.js";
 
 /** Locate server/drizzle from both `src/db` (tsx) and `dist/src/db` (compiled). */
@@ -21,7 +22,14 @@ export const MIGRATIONS_DIR = findMigrationsDir();
 
 export async function runMigrations(databaseUrl: string): Promise<void> {
   const d = connect(databaseUrl);
-  await migrate(d, { migrationsFolder: MIGRATIONS_DIR });
+  logger.info({ event: "db_migrate_start", migrationsDir: MIGRATIONS_DIR }, "Applying Drizzle migrations");
+  try {
+    await migrate(d, { migrationsFolder: MIGRATIONS_DIR });
+    logger.info({ event: "db_migrate_complete" }, "Drizzle migrations applied");
+  } catch (err) {
+    logger.error({ event: "db_migrate_failed", err }, "Drizzle migration failed");
+    throw err;
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

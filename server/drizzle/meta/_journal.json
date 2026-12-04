@@ -22,6 +22,13 @@
       "when": 1796369707420,
       "tag": "0002_roles_reviews_practice",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796375676215,
+      "tag": "0003_audit_log_structured_fields",
+      "breakpoints": true
     }
   ]
 }

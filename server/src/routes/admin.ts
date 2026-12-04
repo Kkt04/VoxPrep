@@ -4,7 +4,7 @@
  * Mounted at /api. Auth middleware is attached per route (not router-wide) so unknown /api paths
  * that fall through to this router still 404 instead of 401.
  */
-import { and, asc, avg, count, desc, eq, ilike, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, avg, count, desc, eq, gte, ilike, isNotNull, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { alias, type PgTable } from "drizzle-orm/pg-core";
 import { Router } from "express";
 import { z } from "zod";
@@ -89,6 +89,10 @@ const RoleIn = z.object({ role: z.string() });
 
 const AuditQuery = z.object({
   action: optStr,
+  role: optStr,
+  user_q: optStr,
+  from: optStr,
+  to: optStr,
   limit: intQuery(200, 1, 500),
   offset: intQuery(0, 0),
 });
@@ -345,15 +349,49 @@ export function adminRouter() {
     ...adminOnly,
     ah(async (req, res) => {
       const q = parse(AuditQuery, req.query);
+      const conds: SQL[] = [];
+      if (q.action) conds.push(eq(auditLogs.action, q.action));
+      if (q.role) conds.push(or(eq(auditLogs.userRole, q.role), and(eq(auditLogs.userRole, ""), eq(users.role, q.role)))!);
+      if (q.user_q) conds.push(or(ilike(users.name, `%${q.user_q}%`), ilike(users.email, `%${q.user_q}%`))!);
+      if (q.from) {
+        const d = new Date(q.from);
+        if (!Number.isNaN(d.getTime())) conds.push(gte(auditLogs.createdAt, d));
+      }
+      if (q.to) {
+        const d = new Date(q.to);
+        if (!Number.isNaN(d.getTime())) {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(q.to)) d.setUTCHours(23, 59, 59, 999);
+          conds.push(lte(auditLogs.createdAt, d));
+        }
+      }
       const rows = await db()
-        .select()
+        .select({
+          l: auditLogs,
+          userName: users.name,
+          userEmail: users.email,
+          currentRole: users.role,
+        })
         .from(auditLogs)
-        .where(q.action ? eq(auditLogs.action, q.action) : undefined)
+        .leftJoin(users, eq(users.id, auditLogs.userId))
+        .where(conds.length ? and(...conds) : undefined)
         .orderBy(desc(auditLogs.id))
         .offset(q.offset)
         .limit(q.limit);
       res.json(
-        rows.map((x) => ({ id: x.id, user_id: x.userId, action: x.action, resource: x.resource, detail: x.detail, at: iso(x.createdAt) }))
+        rows.map(({ l, userName, userEmail, currentRole }) => ({
+          id: l.id,
+          user_id: l.userId,
+          user_name: userName ?? null,
+          user_email: userEmail ?? null,
+          user_role: l.userRole || currentRole || "",
+          action: l.action,
+          resource: l.resource,
+          resource_type: l.resourceType,
+          resource_id: l.resourceId,
+          detail: l.detail,
+          metadata: l.metadata,
+          at: iso(l.createdAt),
+        }))
       );
     })
   );

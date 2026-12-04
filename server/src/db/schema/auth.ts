@@ -25,12 +25,22 @@ export const auditLogs = pgTable(
   {
     id: id(),
     userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    userRole: varchar("user_role", { length: 20 }).notNull().default(""),
     action: varchar("action", { length: 80 }).notNull(),
     resource: varchar("resource", { length: 120 }).notNull().default(""),
+    resourceType: varchar("resource_type", { length: 40 }).notNull().default(""),
+    resourceId: varchar("resource_id", { length: 64 }).notNull().default(""),
     detail: text("detail").notNull().default(""),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
     createdAt: createdAt(),
   },
-  (t) => [index("ix_audit_logs_user_id").on(t.userId), index("ix_audit_logs_action").on(t.action), index("ix_audit_logs_created_at").on(t.createdAt)]
+  (t) => [
+    index("ix_audit_logs_user_id").on(t.userId),
+    index("ix_audit_logs_user_role").on(t.userRole),
+    index("ix_audit_logs_action").on(t.action),
+    index("ix_audit_logs_resource_type").on(t.resourceType),
+    index("ix_audit_logs_created_at").on(t.createdAt),
+  ]
 );
 
 export const appSettings = pgTable("app_settings", {

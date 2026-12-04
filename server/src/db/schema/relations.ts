@@ -1,16 +1,18 @@
 import { relations } from "drizzle-orm";
-import { auditLogs, users } from "./auth.js";
+import { appSettings, auditLogs, users } from "./auth.js";
 import {
   candidateProfiles,
   jobDescriptions,
   preparationPlans,
   preparationTasks,
+  questionBank,
   readinessAssessments,
   readinessProfiles,
   resumeClaims,
   resumeDocuments,
 } from "./candidate.js";
 import { interviewBookmarks, interviewNotes, interviewSessions, interviewTurns } from "./interviews.js";
+import { liveInterviewMessages, liveInterviewSessions } from "./liveInterviews.js";
 import {
   annotations,
   blindEvaluations,
@@ -22,20 +24,33 @@ import {
   modelVersions,
   models,
   promptVersions,
+  qaAssignments,
 } from "./mlLab.js";
+import { candidateNotes, candidateReviews, practiceAttempts, reviewerAssignments } from "./review.js";
 
 export const usersRelations = relations(users, ({ one, many }) => ({
   profile: one(candidateProfiles, { fields: [users.id], references: [candidateProfiles.userId] }),
   readinessProfile: one(readinessProfiles, { fields: [users.id], references: [readinessProfiles.userId] }),
+  candidateReview: one(candidateReviews, { fields: [users.id], references: [candidateReviews.candidateId] }),
   resumes: many(resumeDocuments),
   jobDescriptions: many(jobDescriptions),
   interviewSessions: many(interviewSessions),
+  liveInterviewSessions: many(liveInterviewSessions),
   preparationPlans: many(preparationPlans),
+  practiceAttempts: many(practiceAttempts),
   auditLogs: many(auditLogs),
+  candidateNotes: many(candidateNotes, { relationName: "candidateNotesTarget" }),
+  authoredNotes: many(candidateNotes, { relationName: "candidateNotesAuthor" }),
+  reviewerAssignments: many(reviewerAssignments, { relationName: "assignedCandidate" }),
+  assignedCandidates: many(reviewerAssignments, { relationName: "assignedReviewer" }),
 }));
 
 export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
   user: one(users, { fields: [auditLogs.userId], references: [users.id] }),
+}));
+
+export const appSettingsRelations = relations(appSettings, ({ one }) => ({
+  updatedByUser: one(users, { fields: [appSettings.updatedBy], references: [users.id] }),
 }));
 
 export const resumeDocumentsRelations = relations(resumeDocuments, ({ one, many }) => ({
@@ -67,6 +82,47 @@ export const preparationTasksRelations = relations(preparationTasks, ({ one }) =
   plan: one(preparationPlans, { fields: [preparationTasks.planId], references: [preparationPlans.id] }),
 }));
 
+export const questionBankRelations = relations(questionBank, ({ many }) => ({
+  practiceAttempts: many(practiceAttempts),
+}));
+
+export const practiceAttemptsRelations = relations(practiceAttempts, ({ one }) => ({
+  user: one(users, { fields: [practiceAttempts.userId], references: [users.id] }),
+  question: one(questionBank, { fields: [practiceAttempts.questionId], references: [questionBank.id] }),
+}));
+
+export const reviewerAssignmentsRelations = relations(reviewerAssignments, ({ one }) => ({
+  reviewer: one(users, {
+    fields: [reviewerAssignments.reviewerId],
+    references: [users.id],
+    relationName: "assignedReviewer",
+  }),
+  candidate: one(users, {
+    fields: [reviewerAssignments.candidateId],
+    references: [users.id],
+    relationName: "assignedCandidate",
+  }),
+  assignedByUser: one(users, { fields: [reviewerAssignments.assignedBy], references: [users.id] }),
+}));
+
+export const candidateReviewsRelations = relations(candidateReviews, ({ one }) => ({
+  candidate: one(users, { fields: [candidateReviews.candidateId], references: [users.id] }),
+  updatedByUser: one(users, { fields: [candidateReviews.updatedBy], references: [users.id] }),
+}));
+
+export const candidateNotesRelations = relations(candidateNotes, ({ one }) => ({
+  candidate: one(users, {
+    fields: [candidateNotes.candidateId],
+    references: [users.id],
+    relationName: "candidateNotesTarget",
+  }),
+  author: one(users, {
+    fields: [candidateNotes.authorId],
+    references: [users.id],
+    relationName: "candidateNotesAuthor",
+  }),
+}));
+
 export const interviewSessionsRelations = relations(interviewSessions, ({ one, many }) => ({
   user: one(users, { fields: [interviewSessions.userId], references: [users.id] }),
   resume: one(resumeDocuments, { fields: [interviewSessions.resumeId], references: [resumeDocuments.id] }),
@@ -93,10 +149,30 @@ export const interviewBookmarksRelations = relations(interviewBookmarks, ({ one 
   session: one(interviewSessions, { fields: [interviewBookmarks.sessionId], references: [interviewSessions.id] }),
 }));
 
-export const datasetsRelations = relations(datasets, ({ many }) => ({ samples: many(datasetSamples) }));
+export const liveInterviewSessionsRelations = relations(liveInterviewSessions, ({ one, many }) => ({
+  user: one(users, { fields: [liveInterviewSessions.userId], references: [users.id] }),
+  resume: one(resumeDocuments, { fields: [liveInterviewSessions.resumeId], references: [resumeDocuments.id] }),
+  messages: many(liveInterviewMessages),
+}));
+
+export const liveInterviewMessagesRelations = relations(liveInterviewMessages, ({ one }) => ({
+  session: one(liveInterviewSessions, {
+    fields: [liveInterviewMessages.sessionId],
+    references: [liveInterviewSessions.id],
+  }),
+}));
+
+export const datasetsRelations = relations(datasets, ({ many }) => ({
+  samples: many(datasetSamples),
+  qaAssignments: many(qaAssignments),
+}));
 export const datasetSamplesRelations = relations(datasetSamples, ({ one, many }) => ({
   dataset: one(datasets, { fields: [datasetSamples.datasetId], references: [datasets.id] }),
   annotations: many(annotations),
+}));
+export const qaAssignmentsRelations = relations(qaAssignments, ({ one }) => ({
+  dataset: one(datasets, { fields: [qaAssignments.datasetId], references: [datasets.id] }),
+  assignee: one(users, { fields: [qaAssignments.assigneeId], references: [users.id] }),
 }));
 export const modelsRelations = relations(models, ({ many }) => ({ versions: many(modelVersions) }));
 export const modelVersionsRelations = relations(modelVersions, ({ one }) => ({

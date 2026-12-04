@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Link2, Search, ServerCog, Trash2, Users, XCircle } from "lucide-react";
@@ -404,23 +405,58 @@ function SettingsTab() {
 }
 
 function AuditTab() {
+  const [userQ, setUserQ] = useState("");
+  const [role, setRole] = useState("");
   const [action, setAction] = useState("");
-  const [applied, setApplied] = useState("");
-  const { data, error, loading, reload } = useLoad(() => adminApi.auditLogs(applied || undefined), [applied]);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [applied, setApplied] = useState({ user_q: "", role: "", action: "", from: "", to: "" });
+  const { data, error, loading, reload } = useLoad(
+    () =>
+      adminApi.auditLogs({
+        user_q: applied.user_q || undefined,
+        role: applied.role || undefined,
+        action: applied.action || undefined,
+        from: applied.from || undefined,
+        to: applied.to || undefined,
+      }),
+    [applied]
+  );
+
+  const linkFor = (l: { resource_type?: string; resource_id?: string; detail?: string; user_id: number | null }) => {
+    if (l.resource_type === "candidate" && l.resource_id) return `/admin/candidates/${l.resource_id}`;
+    if (l.resource_type === "resume" && l.detail?.startsWith("candidate:")) return `/admin/candidates/${l.detail.slice("candidate:".length)}`;
+    if (l.resource_type === "live_interview" && l.resource_id) return `/admin/interviews/video/${l.resource_id}`;
+    if (l.resource_type === "interview") return "/admin/interviews";
+    if (l.resource_type === "question") return "/admin/questions";
+    return null;
+  };
+
   return (
     <div className="space-y-4">
       <Card className="p-4">
         <form
-          className="flex flex-wrap gap-2"
+          className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-6"
           onSubmit={(e) => {
             e.preventDefault();
-            setApplied(action.trim());
+            setApplied({ user_q: userQ.trim(), role, action: action.trim(), from, to });
           }}
         >
-          <Input value={action} onChange={(e) => setAction(e.target.value)} placeholder="Exact action, e.g. cv_viewed, reviewer_assigned, user_role_changed" className="max-w-md" />
-          <Button type="submit" variant="secondary">
-            Filter
-          </Button>
+          <Input value={userQ} onChange={(e) => setUserQ(e.target.value)} placeholder="Search user name or email" className="lg:col-span-2" />
+          <Select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
+            <option value="">All roles</option>
+            <option value="candidate">Candidate</option>
+            <option value="reviewer">Reviewer</option>
+            <option value="admin">Admin</option>
+          </Select>
+          <Input value={action} onChange={(e) => setAction(e.target.value)} placeholder="Action, e.g. cv_viewed" />
+          <Input aria-label="From date" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <div className="flex gap-2">
+            <Input aria-label="To date" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <Button type="submit" variant="secondary">
+              Filter
+            </Button>
+          </div>
         </form>
       </Card>
       {error ? (
@@ -431,26 +467,50 @@ function AuditTab() {
         <EmptyState icon={<ServerCog className="h-5 w-5" />} title="No entries" description="Nothing matches this filter." />
       ) : (
         <Card className="overflow-x-auto">
-          <table className="w-full min-w-[720px]">
+          <table className="w-full min-w-[780px]">
             <thead className="border-b border-borderc bg-surface-inset">
               <tr>
                 <Th>When</Th>
                 <Th>User</Th>
+                <Th>Role</Th>
                 <Th>Action</Th>
                 <Th>Resource</Th>
                 <Th>Detail</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-borderc">
-              {data.map((l) => (
-                <tr key={l.id}>
-                  <Td className="whitespace-nowrap text-xs">{formatDateTime(l.at)}</Td>
-                  <Td className="text-xs">{l.user_id ? `#${l.user_id}` : "System"}</Td>
-                  <Td className="font-mono text-xs">{l.action}</Td>
-                  <Td className="font-mono text-xs">{l.resource}</Td>
-                  <Td className="text-xs">{l.detail}</Td>
-                </tr>
-              ))}
+              {data.map((l) => {
+                const href = linkFor(l);
+                return (
+                  <tr key={l.id}>
+                    <Td className="whitespace-nowrap text-xs">{formatDateTime(l.at)}</Td>
+                    <Td className="text-xs">
+                      {l.user_name ? (
+                        <>
+                          <span className="font-medium text-content-primary">{l.user_name}</span>
+                          <span className="block text-content-muted">{l.user_email}</span>
+                        </>
+                      ) : l.user_id ? (
+                        `#${l.user_id}`
+                      ) : (
+                        "System"
+                      )}
+                    </Td>
+                    <Td className="text-xs">{l.user_role ? <Badge>{l.user_role}</Badge> : "—"}</Td>
+                    <Td className="font-mono text-xs">{l.action}</Td>
+                    <Td className="font-mono text-xs">
+                      {href ? (
+                        <Link href={href} className="text-primary-ink underline underline-offset-2 hover:opacity-80">
+                          {l.resource}
+                        </Link>
+                      ) : (
+                        l.resource
+                      )}
+                    </Td>
+                    <Td className="text-xs">{l.detail}</Td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </Card>

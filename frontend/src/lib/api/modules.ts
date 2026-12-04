@@ -619,10 +619,33 @@ export const adminApi = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
-  auditLogs: (action?: string) =>
-    apiRequest<Array<{ id: number; user_id: number | null; action: string; resource: string; detail?: string; at: string }>>(
-      `/api/admin/audit-logs${action ? `?action=${encodeURIComponent(action)}` : ""}`
-    ),
+  auditLogs: (params?: string | { action?: string; role?: string; user_q?: string; from?: string; to?: string; limit?: number; offset?: number }) => {
+    const qs = new URLSearchParams();
+    if (typeof params === "string") {
+      if (params) qs.set("action", params);
+    } else if (params) {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== "") qs.set(k, String(v));
+      });
+    }
+    const query = qs.toString();
+    return apiRequest<
+      Array<{
+        id: number;
+        user_id: number | null;
+        user_name?: string | null;
+        user_email?: string | null;
+        user_role?: string;
+        action: string;
+        resource: string;
+        resource_type?: string;
+        resource_id?: string;
+        detail?: string;
+        metadata?: Record<string, unknown>;
+        at: string;
+      }>
+    >(`/api/admin/audit-logs${query ? `?${query}` : ""}`);
+  },
   getSettings: () =>
     apiRequest<Array<{ key: string; value: unknown; description: string; updated_at: string | null }>>("/api/admin/settings"),
   updateSettings: (settings: Record<string, unknown>) =>

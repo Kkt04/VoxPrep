@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Activity,
   AudioWaveform,
   BookOpen,
   CalendarCheck,
@@ -71,6 +72,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/admin/interviews", label: "Interviews", icon: Video, roles: STAFF },
       { href: "/admin/questions", label: "Question Bank", icon: BookOpen, roles: STAFF },
       { href: "/admin/reports", label: "Reports & Analytics", icon: BarChart3, roles: STAFF },
+      { href: "/admin/activity", label: "Activity Logs", icon: Activity, roles: STAFF },
     ],
   },
   {
@@ -108,6 +110,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/admin/interviews": "Interviews",
   "/admin/questions": "Question Bank",
   "/admin/reports": "Reports & Analytics",
+  "/admin/activity": "Activity Logs",
   "/admin/administration": "Users & Settings",
   "/admin": "Overview",
 };
