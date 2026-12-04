@@ -7,7 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "node dist/src/index.js",
     "migrate:prod": "node dist/src/db/migrate.js",
-    "build": "tsc -p tsconfig.json && node scripts/bundle-vercel.mjs",
+    "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",

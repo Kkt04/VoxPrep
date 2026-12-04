@@ -19,3 +19,4 @@ server/dist/
 # VS Code
 .vscode/
 .dev-logs/
+.vercel

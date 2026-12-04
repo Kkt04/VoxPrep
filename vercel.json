@@ -8,10 +8,11 @@
     "server": {
       "root": "server",
       "framework": "express",
-      "entrypoint": "index.cjs",
+      "buildCommand": "npm run typecheck",
+      "entrypoint": "src/index.ts",
       "functions": {
-        "index.cjs": {
-          "includeFiles": "{drizzle/**,dist/vercel.cjs}"
+        "src/index.ts": {
+          "includeFiles": "drizzle/**"
         }
       },
       "bindings": [
