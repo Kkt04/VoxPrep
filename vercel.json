@@ -1,0 +1,40 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "frontend": {
+      "root": "frontend"
+    },
+    "server": {
+      "root": "server",
+      "framework": "express",
+      "functions": {
+        "src/index.ts": {
+          "includeFiles": "drizzle/**"
+        }
+      },
+      "bindings": [
+        {
+          "type": "service",
+          "service": "ai",
+          "format": "url",
+          "env": "PYTHON_AI_SERVICE_URL"
+        }
+      ]
+    },
+    "ai": {
+      "root": "ai-service",
+      "framework": "fastapi",
+      "entrypoint": "app/main.py",
+      "functions": {
+        "app/main.py": {
+          "excludeFiles": "{tests/**,.venv/**,.pytest_cache/**,**/__pycache__/**}"
+        }
+      }
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "server" } },
+    { "source": "/health", "destination": { "service": "server" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
+  ]
+}

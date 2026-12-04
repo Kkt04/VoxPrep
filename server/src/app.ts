@@ -18,15 +18,27 @@ export function createApp() {
   const c = config();
   const app = express();
   app.disable("x-powered-by");
-  app.set("trust proxy", process.env.TRUST_PROXY === "1");
+  app.set("trust proxy", process.env.TRUST_PROXY === "1" || process.env.VERCEL === "1");
+
+  const vercelOrigins = new Set(
+    [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
+      .filter((h): h is string => Boolean(h))
+      .map((h) => `https://${h}`)
+  );
 
   app.use(
-    cors({
-      origin: (origin, cb) => {
-        if (!origin || c.corsOrigins.includes(origin) || (isDev(c) && DEV_ORIGIN.test(origin))) return cb(null, true);
-        cb(null, false);
-      },
-      credentials: true,
+    cors((req, cb) => {
+      const origin = req.headers.origin;
+      const rawHost = req.headers["x-forwarded-host"] ?? req.headers.host;
+      const host = Array.isArray(rawHost) ? rawHost[0] : rawHost;
+      const sameOrigin = Boolean(origin && host && (origin === `https://${host}` || origin === `http://${host}`));
+      const allowed =
+        !origin ||
+        sameOrigin ||
+        vercelOrigins.has(origin) ||
+        c.corsOrigins.includes(origin) ||
+        (isDev(c) && DEV_ORIGIN.test(origin));
+      cb(null, { origin: allowed, credentials: true });
     })
   );
   app.use(express.json({ limit: "2mb" }));

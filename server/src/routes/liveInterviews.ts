@@ -21,7 +21,7 @@ import type { LivePlan } from "../db/schema/liveInterviews.js";
 import { audit } from "../lib/audit.js";
 import { me, requireAuth } from "../lib/auth.js";
 import { ah, HttpError, intParam, parse, round } from "../lib/http.js";
-import { assertInStorage, checkSize, discardFile, safeName, saveUpload } from "../lib/storage.js";
+import { checkSize, discardFile, safeName, saveUpload, sendStoredFile } from "../lib/storage.js";
 import { ai, type InterviewerNextRes, type Json } from "../services/aiClient.js";
 import { registeredAsrConfig, storedAudio } from "../services/interviewService.js";
 import {
@@ -352,7 +352,7 @@ export function liveInterviewsRouter() {
       const action = next.action in ACTION_KIND ? next.action : "next_topic";
       const candidateKind = request === "skip" ? "skip" : action === "repeat" ? "meta" : action === "clarify" ? "empty" : "answer";
 
-      const audioPath = audioBuf && s.recordAudio ? saveUpload("live-interviews", user.id, audioName, audioBuf, `s${s.id}_`) : null;
+      const audioPath = audioBuf && s.recordAudio ? await saveUpload("live-interviews", user.id, audioName, audioBuf, `s${s.id}_`) : null;
       try {
         const out = await db().transaction(async (tx) => {
           const locked = await getLiveSessionFor(user, s.id, tx, true);
@@ -421,7 +421,7 @@ export function liveInterviewsRouter() {
           note,
         });
       } catch (e) {
-        discardFile(audioPath);
+        await discardFile(audioPath);
         throw e;
       }
     })
@@ -488,15 +488,14 @@ export function liveInterviewsRouter() {
   // ---------- answer audio playback (owner only, consented recordings only) ----------
   r.get(
     "/:id/messages/:mid/audio",
-    ah(async (req, res) => {
+    ah(async (req, res, next) => {
       const s = await getLiveSessionFor(me(req), intParam(req.params.id));
       const mid = intParam(req.params.mid, "message_id");
       const [m] = await db().select().from(liveInterviewMessages).where(and(eq(liveInterviewMessages.id, mid), eq(liveInterviewMessages.sessionId, s.id))).limit(1);
       const full = m && m.role === "candidate" ? storedAudio(m.audioPath) : null;
       if (!full) throw new HttpError(404, "Recording not found");
-      assertInStorage(full);
       res.setHeader("Cache-Control", "private, no-store");
-      await new Promise<void>((resolve, reject) => res.sendFile(full, { headers: { "Content-Type": "audio/wav" } }, (err) => (err ? reject(err) : resolve())));
+      await sendStoredFile(res, next, full, { contentType: "audio/wav", notFoundMessage: "Recording not found" });
     })
   );
 

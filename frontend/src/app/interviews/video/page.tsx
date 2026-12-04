@@ -170,8 +170,8 @@ export default function VideoInterviewSetupPage() {
       if (err instanceof ApiError && (err.status === 404 || err.status === 0)) {
         setUnsupported(
           err.status === 404
-            ? `The API at ${getApiBaseUrl()} does not provide video interviews. Point NEXT_PUBLIC_API_URL at the TypeScript API in server/ (default http://127.0.0.1:4000).`
-            : `Could not reach the API at ${getApiBaseUrl()}. Start the TypeScript API in server/ and the ai-service, then retry.`
+            ? `The API at ${getApiBaseUrl() || "same-origin"} does not provide video interviews. Point NEXT_PUBLIC_API_URL at the TypeScript API in server/ (default http://127.0.0.1:4000).`
+            : `Could not reach the API at ${getApiBaseUrl() || "same-origin"}. Start the TypeScript API in server/ and the ai-service, then retry.`
         );
       } else {
         setUnsupported(err instanceof Error ? err.message : "Video interviews are unavailable.");

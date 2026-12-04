@@ -241,7 +241,7 @@ export async function deleteSessionRecordings(sessionId: number, tx?: Tx): Promi
     .where(and(eq(liveInterviewMessages.sessionId, sessionId), isNotNull(liveInterviewMessages.audioPath)));
   for (const r of rows) {
     const full = storedAudio(r.audioPath);
-    if (full) discardFile(full);
+    if (full) await discardFile(full);
   }
   if (rows.length) {
     await d.update(liveInterviewMessages).set({ audioPath: null }).where(inArray(liveInterviewMessages.id, rows.map((r) => r.id)));

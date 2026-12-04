@@ -276,7 +276,7 @@ export function mlLabRouter() {
       }
       if (!info || !(info.duration_s > 0)) throw new HttpError(422, "Corrupted or undecodable audio file");
 
-      const path = saveUpload("datasets", ds.id, safe, raw);
+      const path = await saveUpload("datasets", ds.id, safe, raw);
       try {
         const { sample, version } = await db().transaction(async (tx) => {
           const [sample] = await tx
@@ -305,7 +305,7 @@ export function mlLabRouter() {
         });
         res.status(201).json({ ...sampleDict(sample), dataset_version: version });
       } catch (e) {
-        discardFile(path);
+        await discardFile(path);
         if (isUniqueViolation(e)) throw new HttpError(409, "Duplicate audio file in this dataset");
         throw e;
       }

@@ -6,7 +6,6 @@
  *  - reviewer: only candidates assigned to them; everything below is filtered to that set. CV preview inline only.
  *  - candidate: 403 on every route here.
  */
-import { existsSync, readFileSync } from "node:fs";
 import { extname } from "node:path";
 import { and, asc, count, desc, eq, inArray, isNotNull, type SQL } from "drizzle-orm";
 import { Router } from "express";
@@ -32,7 +31,7 @@ import { assertStaffCanViewCandidate, visibleCandidateIds } from "../lib/access.
 import { audit } from "../lib/audit.js";
 import { me, requireAuth, requireRoles, type AuthUser } from "../lib/auth.js";
 import { ah, HttpError, intParam, isUniqueViolation, iso, parse, round } from "../lib/http.js";
-import { assertInStorage } from "../lib/storage.js";
+import { hasStoredFile, readStoredBytes, sendStoredFile } from "../lib/storage.js";
 import { ai } from "../services/aiClient.js";
 import { ACTION_LABELS } from "../services/dashboard.js";
 import { liveMessages, messagePublic, sessionPublic } from "../services/liveInterview.js";
@@ -384,14 +383,13 @@ export function staffRouter(): Router {
       const rid = intParam(req.params.rid, "resume_id");
       const [doc] = await db().select().from(resumeDocuments).where(and(eq(resumeDocuments.id, rid), eq(resumeDocuments.userId, cand.id))).limit(1);
       if (!doc) throw new HttpError(404, "Resume not found");
-      const full = assertInStorage(doc.storagePath);
-      if (!existsSync(full)) throw new HttpError(404, "Resume file missing on disk");
+      if (!hasStoredFile(doc.storagePath)) throw new HttpError(404, "Resume file missing on disk");
       const download = req.query.download === "1";
       if (download && user.role !== "admin") throw new HttpError(403, "Only admins can download CV files; use the inline preview");
-      await audit(user.id, download ? "cv_downloaded" : "cv_viewed", `resume:${doc.id}`, `candidate:${cand.id}`);
       const ext = extname(doc.filename).toLowerCase();
       const type = ext === ".pdf" ? "application/pdf" : ext === ".md" || ext === ".txt" ? "text/plain; charset=utf-8" : "application/octet-stream";
       if (!download && type === "application/octet-stream") throw new HttpError(415, "This file type cannot be previewed");
+      await audit(user.id, download ? "cv_downloaded" : "cv_viewed", `resume:${doc.id}`, `candidate:${cand.id}`);
       res.setHeader("Cache-Control", "private, no-store");
       res.setHeader("X-Content-Type-Options", "nosniff");
       // Sandbox: the preview must not run scripts or be framed by other origins.
@@ -399,10 +397,12 @@ export function staffRouter(): Router {
       const safe = doc.filename.replace(/[^\w.\- ]+/g, "_");
       res.setHeader("Content-Disposition", `${download ? "attachment" : "inline"}; filename="${safe}"`);
       res.type(type);
-      if (type.startsWith("text/")) return res.send(readFileSync(full, "utf8"));
-      res.sendFile(full, { dotfiles: "allow" }, (err) => {
-        if (err && !res.headersSent) next(err);
-      });
+      if (type.startsWith("text/")) {
+        const file = await readStoredBytes(doc.storagePath);
+        if (!file) throw new HttpError(404, "Resume file missing on disk");
+        return res.send(file.buf.toString("utf8"));
+      }
+      await sendStoredFile(res, next, doc.storagePath, { contentType: type, notFoundMessage: "Resume file missing on disk" });
     })
   );
 

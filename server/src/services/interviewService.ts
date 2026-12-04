@@ -2,8 +2,6 @@
  * Interview helpers ported from backend/app/api/routers/interviews.py:
  * serializers (_turn_dict / _session_dict), ownership (_get_session_for) and _registered_asr_config.
  */
-import { existsSync, readFileSync } from "node:fs";
-import { basename } from "node:path";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { db, type Tx } from "../db/client.js";
 import {
@@ -17,7 +15,7 @@ import {
 import type { AuthUser } from "../lib/auth.js";
 import { isAssigned } from "../lib/access.js";
 import { HttpError, iso, round } from "../lib/http.js";
-import { assertInStorage } from "../lib/storage.js";
+import { hasStoredFile, readStoredBytes } from "../lib/storage.js";
 import { ai } from "./aiClient.js";
 
 export type SessionRow = typeof interviewSessions.$inferSelect;
@@ -47,15 +45,9 @@ export const RUBRIC_KEYS = [
   "communication_clarity",
 ];
 
-/** Absolute path of a stored audio file if it exists inside STORAGE_DIR, else null. */
+/** Storage ref of an audio file if it exists, else null. */
 export function storedAudio(p: string | null | undefined): string | null {
-  if (!p) return null;
-  try {
-    const full = assertInStorage(p);
-    return existsSync(full) ? full : null;
-  } catch {
-    return null;
-  }
+  return p && hasStoredFile(p) ? p : null;
 }
 
 /** Enabled registered model version for this provider (baseline first, then newest). Falls back to adapter defaults. */
@@ -92,7 +84,9 @@ async function waveformPeaks(audioPath: string | null): Promise<number[]> {
   const full = storedAudio(audioPath);
   if (!full) return [];
   try {
-    return await ai().waveform(readFileSync(full), basename(full), 120);
+    const file = await readStoredBytes(full);
+    if (!file) return [];
+    return await ai().waveform(file.buf, file.filename, 120);
   } catch {
     return [];
   }

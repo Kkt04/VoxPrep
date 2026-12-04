@@ -1,5 +1,4 @@
 /** /api/workspace/* — port of backend/app/api/routers/workspace.py (same paths, status codes and JSON shapes). */
-import { existsSync } from "node:fs";
 import { extname } from "node:path";
 import { and, asc, count, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { Router } from "express";
@@ -20,7 +19,7 @@ import {
 import { audit } from "../lib/audit.js";
 import { me, requireAuth, type AuthUser } from "../lib/auth.js";
 import { ah, HttpError, intParam, iso, parse, round } from "../lib/http.js";
-import { assertInStorage, checkSize, discardFile, safeName, saveUpload } from "../lib/storage.js";
+import { checkSize, discardFile, isBlobPath, safeName, saveUpload, sendStoredFile, assertInStorage } from "../lib/storage.js";
 import { ai } from "../services/aiClient.js";
 import {
   ASSESSMENT_TECH_QUESTIONS,
@@ -616,7 +615,7 @@ export function workspaceRouter() {
       // Text extraction + structure/claims happen in the AI service (422 for unreadable/empty documents).
       const parsed = await ai().parseResume(file.buffer, original);
       const safe = safeName(original);
-      const path = saveUpload("resumes", user.id, safe, file.buffer);
+      const path = await saveUpload("resumes", user.id, safe, file.buffer);
       try {
         const out = await db().transaction(async (tx) => {
           await tx
@@ -662,7 +661,7 @@ export function workspaceRouter() {
         });
         res.status(201).json(out);
       } catch (e) {
-        discardFile(path); // no orphaned file when the DB write rolls back
+        await discardFile(path); // no orphaned file when the DB write rolls back
         throw e;
       }
     })
@@ -704,10 +703,9 @@ export function workspaceRouter() {
     ah(async (req, res, next) => {
       const user = me(req);
       const doc = await ownedResume(intParam(req.params.resumeId, "resume_id"), user.id);
-      const full = assertInStorage(doc.storagePath);
-      if (!existsSync(full)) throw new HttpError(404, "Resume file missing on disk");
-      res.download(full, doc.filename, { dotfiles: "allow" }, (err) => {
-        if (err && !res.headersSent) next(err);
+      await sendStoredFile(res, next, doc.storagePath, {
+        downloadName: doc.filename,
+        notFoundMessage: "Resume file missing on disk",
       });
     })
   );
@@ -725,7 +723,8 @@ export function workspaceRouter() {
       });
       // File removed only after the rows are gone (never point a row at a missing file).
       try {
-        discardFile(assertInStorage(doc.storagePath));
+        const target = isBlobPath(doc.storagePath) ? doc.storagePath : assertInStorage(doc.storagePath);
+        await discardFile(target);
       } catch {
         /* path outside storage: never touch it */
       }

@@ -18,7 +18,7 @@ import {
 import { audit } from "../lib/audit.js";
 import { me, requireAuth, requireRoles } from "../lib/auth.js";
 import { ah, HttpError, intParam, iso, parse, round } from "../lib/http.js";
-import { assertInStorage, checkSize, discardFile, safeName, saveUpload } from "../lib/storage.js";
+import { checkSize, discardFile, safeName, saveUpload, sendStoredFile } from "../lib/storage.js";
 import { ai, type Json, type SpeechAnalysis } from "../services/aiClient.js";
 import {
   ALLOWED_AUDIO_EXT,
@@ -383,14 +383,14 @@ export function interviewsRouter() {
         checkSize(file.buffer);
         const safe = safeName(file.originalname);
         audioBuf = file.buffer;
-        audioPath = saveUpload("interviews", user.id, safe, audioBuf, `turn_${turn.id}_`);
+        audioPath = await saveUpload("interviews", user.id, safe, audioBuf, `turn_${turn.id}_`);
         try {
           const info = await ai().inspectAudio(audioBuf, safe);
           if (!(info.duration_s > 0)) throw new HttpError(422, "empty");
           audioDurationS = round(Number(info.duration_s), 3);
           audioFilename = safe;
         } catch (e) {
-          discardFile(audioPath);
+          await discardFile(audioPath);
           if (e instanceof HttpError && e.status >= 400 && e.status < 500) {
             throw new HttpError(422, "Corrupted or undecodable audio recording");
           }
@@ -569,7 +569,7 @@ export function interviewsRouter() {
           session_duration_s: result.newDur,
         });
       } catch (e) {
-        discardFile(audioPath);
+        await discardFile(audioPath);
         throw e;
       }
     })
@@ -578,16 +578,16 @@ export function interviewsRouter() {
   // ---------- audio ----------
   r.get(
     "/:sessionId/turns/:turnId/audio",
-    ah(async (req, res) => {
+    ah(async (req, res, next) => {
       const session = await getSessionFor(me(req), intParam(req.params.sessionId, "session_id"), true);
       const turnId = intParam(req.params.turnId, "turn_id");
       const [turn] = await db().select().from(interviewTurns).where(eq(interviewTurns.id, turnId)).limit(1);
       const full = turn && turn.sessionId === session.id ? storedAudio(turn.audioPath) : null;
       if (!turn || !full) throw new HttpError(404, "Audio recording not found");
-      assertInStorage(full);
-      await new Promise<void>((resolve, reject) =>
-        res.download(full, turn.audioFilename || `turn_${turn.id}.wav`, (err) => (err ? reject(err) : resolve()))
-      );
+      await sendStoredFile(res, next, full, {
+        downloadName: turn.audioFilename || `turn_${turn.id}.wav`,
+        notFoundMessage: "Audio recording not found",
+      });
     })
   );
 
@@ -842,7 +842,7 @@ export function interviewsRouter() {
       // Files are removed only after the delete committed.
       for (const t of turns) {
         const full = storedAudio(t.audioPath);
-        if (full) discardFile(full);
+        if (full) await discardFile(full);
       }
       res.json({ deleted: true });
     })

@@ -1,9 +1,7 @@
 /** ASR / dataset helpers shared by the ML Lab routes (ported from backend/app/api/routes.py). */
-import { readFile } from "node:fs/promises";
-import { basename } from "node:path";
 import { config } from "../config.js";
 import { HttpError } from "../lib/http.js";
-import { assertInStorage } from "../lib/storage.js";
+import { readStoredBytes } from "../lib/storage.js";
 import { ai, type AsrResult, type Json } from "./aiClient.js";
 
 export const ALLOWED_EXT = new Set([".wav", ".flac", ".mp3"]);
@@ -63,14 +61,11 @@ export async function transcribeWith(
   return ai().transcribe(audio, filename, provider, cfg ?? {}, language || null);
 }
 
-/** Read a stored sample's bytes (only from inside STORAGE_DIR). The basename keeps the stored "<uuid>_<name>" form. */
+/** Read a stored sample's bytes (local STORAGE_DIR or private Vercel Blob). */
 export async function readStoredAudio(path: string): Promise<{ buf: Buffer; filename: string }> {
-  const full = assertInStorage(path);
-  try {
-    return { buf: await readFile(full), filename: basename(full) };
-  } catch {
-    throw new HttpError(404, "File not found");
-  }
+  const file = await readStoredBytes(path);
+  if (!file) throw new HttpError(404, "File not found");
+  return file;
 }
 
 export interface ResultLike {

@@ -1,3 +1,4 @@
+import express, { type Express } from "express";
 import { createApp } from "./app.js";
 import { config } from "./config.js";
 import { connect, disconnect } from "./db/client.js";
@@ -5,6 +6,51 @@ import { runMigrations } from "./db/migrate.js";
 import { seedDefaults } from "./db/seed.js";
 import { ai } from "./services/aiClient.js";
 import { purgeExpiredLiveRecordings } from "./services/liveInterview.js";
+
+let readyAppPromise: Promise<Express> | null = null;
+
+async function initServerlessApp(): Promise<Express> {
+  const c = config();
+  connect(c.databaseUrl);
+  if (process.env.MIGRATE_ON_START === "1") await runMigrations(c.databaseUrl);
+  await seedDefaults();
+  return createApp();
+}
+
+function getReadyApp(): Promise<Express> {
+  if (!readyAppPromise) {
+    readyAppPromise = initServerlessApp().catch((err) => {
+      readyAppPromise = null;
+      throw err;
+    });
+  }
+  return readyAppPromise;
+}
+
+const serverlessApp = express();
+serverlessApp.use(async (req, res, next) => {
+  if (!process.env.DATABASE_URL) {
+    if (req.path === "/health") {
+      return res.json({
+        status: "degraded",
+        database: "unconfigured",
+        ai_service_configured: Boolean(process.env.PYTHON_AI_SERVICE_URL),
+      });
+    }
+    return res.status(503).json({
+      detail:
+        "PostgreSQL database is not configured. Add DATABASE_URL (e.g. Neon Postgres from Vercel Marketplace) in Vercel Project Settings and redeploy.",
+    });
+  }
+  try {
+    const app = await getReadyApp();
+    return app(req, res, next);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+export default serverlessApp;
 
 async function main() {
   const c = config();
@@ -31,7 +77,9 @@ async function main() {
   process.on("SIGTERM", shutdown);
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+if (process.env.VERCEL !== "1") {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}
