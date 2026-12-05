@@ -312,6 +312,28 @@ Meaningful user actions (`register`, `login`, `login_failed`, `logout`, `profile
 npm run db:studio
 ```
 
+Opens the Drizzle Studio GUI (it prints a URL to open in your browser). It connects to whichever `DATABASE_URL` is loaded: local embedded Postgres by default.
+
+### 1a. Viewing the Production Database (Neon)
+
+Production data is stored in the Neon Postgres database `voxprep-db`, connected to the Vercel project `voxprep-ai`. To browse or edit production rows in Drizzle Studio:
+
+```bash
+# 1. Pull the production env vars into a temporary file (contains secrets: never commit it)
+npx vercel env pull .env.production.local --environment production --yes
+
+# 2. Open Drizzle Studio against the production database
+DATABASE_URL="$(grep '^DATABASE_URL=' .env.production.local | cut -d= -f2- | tr -d '"')" npm run db:studio
+
+# 3. Same connection, terminal summary instead of the GUI
+DATABASE_URL="$(grep '^DATABASE_URL=' .env.production.local | cut -d= -f2- | tr -d '"')" npm run db:status
+
+# 4. Delete the secrets file when you are done
+rm .env.production.local
+```
+
+You can also use the table viewer in the Neon console (**Vercel Dashboard → Storage → voxprep-db → Open in Neon**). A variable set in the shell, as in steps 2–3, takes precedence over `.env` files, so local data is never mixed in. Edits made in Studio change live production data.
+
 ### 2. Quick Terminal Summary (`db:status`)
 
 ```bash
@@ -425,14 +447,14 @@ VoxPrep AI deploys as a unified **Vercel Services (Beta)** project configured in
 | **Frontend** (`frontend/`) | Vercel (Next.js 15) | Public `/(.*)` |
 | **Main Backend** (`server/`) | Vercel Functions (Express 5 + Fluid Compute) | Public `/api/(.*)` and `/health` |
 | **AI Service** (`ai-service/`) | Vercel Functions (Python 3.12 FastAPI) | **Private** (reachable only via Vercel Service Binding `PYTHON_AI_SERVICE_URL` + `X-Service-Token`) |
-| **Database** | Managed PostgreSQL (Neon, Supabase, or Prisma Postgres via Vercel Marketplace) | Private `DATABASE_URL` |
+| **Database** | **Neon Postgres** (`voxprep-db`, attached through the Vercel Marketplace) | Private `DATABASE_URL` |
 | **File Storage** | Private **Vercel Blob** (`@vercel/blob`) | Private (`access: "private"`); streamed only by authenticated/authorized `server/` routes |
 
 ### 2. Required Production Environment Variables (Vercel Project Settings)
 
 Configure these in **Vercel Dashboard → Project → Settings → Environment Variables** (`Production` and `Preview`):
 
-- `DATABASE_URL` — Managed PostgreSQL connection string (`postgresql://...?sslmode=require`)
+- `DATABASE_URL`: Neon Postgres connection string (`postgresql://...?sslmode=require`). Set automatically by the Neon integration (see below), along with `DATABASE_URL_UNPOOLED`, `PG*` and `POSTGRES_*` aliases that the server does not use.
 - `SECRET_KEY` — Strong random JWT secret (never reuse local dev values)
 - `AI_SERVICE_TOKEN` — Strong random shared service secret (used by both `server` and `ai`)
 - `BLOB_READ_WRITE_TOKEN` — Auto-provisioned when a Vercel Blob store is attached
@@ -443,9 +465,43 @@ Configure these in **Vercel Dashboard → Project → Settings → Environment V
 - Optional AI upgrades: `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_ASR_MODEL`, `GROQ_TTS_MODEL`, `GROQ_TTS_VOICE`
 - Do **not** set `NEXT_PUBLIC_API_URL` in production when deploying via Vercel Services — `frontend` defaults to same-origin (`""`) in production so `/api/*` routes seamlessly to `server`.
 
-### 3. Production Database Migrations & Seeding
+### 3. Production Database Setup (Neon via Vercel CLI)
 
-Run migrations against production PostgreSQL safely (never run `db:reset` or `db:push` in production):
+This was done once for `voxprep-ai`; repeat it only for a new Vercel project. Run it from the repo root, which is linked to the Vercel project through `.vercel/project.json`:
+
+```bash
+npx vercel login                                   # once per machine
+npx vercel integration accept-terms neon --yes     # accept Neon's Marketplace terms (once per Vercel team)
+npx vercel integration add neon --name voxprep-db \
+  -e production -e preview -e development --no-env-pull   # create the DB and set DATABASE_URL
+npx vercel env ls                                  # confirm DATABASE_URL is listed
+```
+
+Then redeploy so running functions pick up the new variable. A push to `main` also works:
+
+```bash
+npx vercel ls --environment production             # find the latest production deployment URL
+npx vercel redeploy <deployment-url> --environment production
+curl https://voxprep-ai-one.vercel.app/health      # expect {"status":"ok"}
+```
+
+With `MIGRATE_ON_START=1`, all tables are created on the first request after deploy, so no manual migration is needed.
+
+Quick end-to-end auth check against production:
+
+```bash
+B=https://voxprep-ai-one.vercel.app
+curl -X POST $B/api/auth/register -H 'content-type: application/json' \
+  -d '{"email":"you@example.com","name":"You","password":"StrongPass123"}'
+curl -X POST $B/api/auth/login -H 'content-type: application/json' \
+  -d '{"email":"you@example.com","password":"StrongPass123"}'      # returns access_token
+curl $B/api/auth/me -H "authorization: Bearer <access_token>"
+curl -X POST $B/api/auth/logout -H "authorization: Bearer <access_token>"
+```
+
+### 4. Production Database Migrations & Seeding
+
+Migrations normally run automatically (`MIGRATE_ON_START=1`). To run them by hand against production PostgreSQL (never run `db:reset` or `db:push` in production):
 
 ```bash
 cd server
@@ -455,7 +511,7 @@ DATABASE_URL="postgresql://..." APP_ENV=production npm run db:seed
 DATABASE_URL="postgresql://..." APP_ENV=production npm run db:seed -- admin admin@yourdomain.com 'StrongPasswordHere'
 ```
 
-### 4. Redeploying & Monitoring
+### 5. Redeploying & Monitoring
 
 - **Automatic deploys**: Pushing to `main` on GitHub (`Kkt04/VoxPrep`) triggers a production Vercel deployment automatically.
 - **Health checks**:
