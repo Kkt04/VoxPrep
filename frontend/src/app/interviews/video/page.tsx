@@ -362,7 +362,7 @@ export default function VideoInterviewSetupPage() {
                           onClick={() => setLevel(l)}
                           className={cn(
                             "flex-1 rounded-lg px-2 py-1.5 text-xs font-medium capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
-                            level === l ? "bg-brand-strong text-white shadow-card" : "text-content-secondary hover:text-content-primary"
+                            level === l ? "bg-primary-strong text-primary-fg shadow-card" : "text-content-secondary hover:text-content-primary"
                           )}
                         >
                           {l}
@@ -382,7 +382,7 @@ export default function VideoInterviewSetupPage() {
                           onClick={() => setDuration(d)}
                           className={cn(
                             "flex-1 rounded-lg px-2 py-1.5 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
-                            duration === d ? "bg-brand-strong text-white shadow-card" : "text-content-secondary hover:text-content-primary"
+                            duration === d ? "bg-primary-strong text-primary-fg shadow-card" : "text-content-secondary hover:text-content-primary"
                           )}
                         >
                           {d}m

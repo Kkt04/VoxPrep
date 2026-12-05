@@ -45,6 +45,7 @@ const config: Config = {
           tint: v("accent-tint"),
         },
         note: v("note"),
+        stage: { DEFAULT: v("stage"), bar: v("stage-bar") },
         overlay: v("overlay"),
         surface: {
           canvas: v("canvas"),
@@ -71,8 +72,9 @@ const config: Config = {
         modal: "18px",
       },
       boxShadow: {
-        card: "0 1px 2px rgb(21 24 39 / 0.05), 0 1px 1px rgb(21 24 39 / 0.03)",
-        "card-hover": "0 14px 32px -16px rgb(49 85 184 / 0.28), 0 4px 10px -6px rgb(109 69 217 / 0.18)",
+        card: "0 1px 2px rgb(var(--shadow-tint) / 0.05), 0 1px 1px rgb(var(--shadow-tint) / 0.03)",
+        "card-hover": "0 14px 32px -16px rgb(var(--c-primary-strong) / 0.28), 0 4px 10px -6px rgb(var(--c-accent) / 0.16)",
+        control: "0 1px 2px rgb(var(--shadow-tint) / 0.12)",
         pop: "0 24px 56px -20px rgb(0 0 0 / 0.38), 0 2px 8px rgb(0 0 0 / 0.08)",
         glow: "var(--glow-brand)",
       },

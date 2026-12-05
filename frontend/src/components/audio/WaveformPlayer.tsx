@@ -35,9 +35,9 @@ interface WaveformPlayerProps {
 
 /** WaveSurfer draws on <canvas>, which can't read CSS variables, so resolve the active theme's colours. */
 const waveColors = () => ({
-  waveColor: cssVar("--border-strong", "#cbd5e1"),
-  progressColor: cssVar("--brand", "#4f83e8"),
-  cursorColor: cssVar("--brand", "#4f83e8"),
+  waveColor: cssVar("--border-strong", "#cfc9cd"),
+  progressColor: cssVar("--brand", "#612d53"),
+  cursorColor: cssVar("--brand", "#612d53"),
 });
 
 const cssVar = (name: string, fallback: string) => {

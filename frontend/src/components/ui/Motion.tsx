@@ -92,7 +92,7 @@ export function AnimatedNumber({
   );
 }
 
-/** Circular progress with a blue→purple gradient stroke that sweeps in on first view. */
+/** Circular progress with a Deep Plum→Rose Plum gradient stroke that sweeps in on first view. */
 export function ProgressRing({
   value,
   size = 88,

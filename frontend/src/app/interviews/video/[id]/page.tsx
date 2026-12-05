@@ -517,7 +517,7 @@ export default function VideoInterviewRoomPage() {
           </Link>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
             <Card className="overflow-hidden lg:col-span-3">
-              <div className="relative aspect-video bg-[#151827]">
+              <div className="relative aspect-video bg-stage">
                 <CandidateTile
                   stream={media.stream}
                   camOn={media.camOn}
@@ -653,7 +653,7 @@ export default function VideoInterviewRoomPage() {
 
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_20rem]">
           <div className="space-y-3">
-            <div className="relative overflow-hidden rounded-modal border border-white/10 bg-[#151827] shadow-pop">
+            <div className="relative overflow-hidden rounded-modal border border-white/10 bg-stage shadow-pop">
               <div className="relative aspect-[16/10] w-full sm:aspect-video">
                 <InterviewerAvatar state={avatarState} levelRef={aiLevel} />
                 <CandidateTile
@@ -781,7 +781,7 @@ export default function VideoInterviewRoomPage() {
                     type="button"
                     onClick={() => void endAnswer("answer")}
                     disabled={typing}
-                    className="inline-flex h-11 items-center gap-2 rounded-control border border-primary-strong bg-brand-strong px-4 text-sm font-semibold text-white shadow-glow transition-all hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 disabled:opacity-40"
+                    className="inline-flex h-11 items-center gap-2 rounded-control border border-primary-strong bg-primary-strong px-4 text-sm font-semibold text-primary-fg shadow-glow transition-all hover:-translate-y-0.5 hover:border-primary-hover hover:bg-primary-hover active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 disabled:opacity-40"
                   >
                     <Square className="h-4 w-4" /> Done answering
                   </button>

@@ -6,9 +6,9 @@ import { AlertTriangle, Loader2, RefreshCw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------------------------------------------
- * VoxPrep design system. Blue–purple identity on calm surfaces (tokens in app/theme.css).
- * Blue = actions, selection and data. Purple = AI-generated insight. Gradients only on primary
- * actions, the AI interviewer and headline metrics. Every button variant has a visible border.
+ * VoxPrep design system. "Plum & Soft Linen" identity on calm surfaces (tokens in app/theme.css).
+ * Deep Plum = actions, selection and data. Rose Plum = hover/focus and AI-generated insight. Gradients
+ * only on the AI interviewer and headline metrics. Every button variant has a visible border.
  * Radii: buttons 11px, inputs 10px, cards 16px, modals 18px.
  * ---------------------------------------------------------------------------------------------- */
 
@@ -96,7 +96,7 @@ export function buttonClasses({
     size === "md" && "h-9 px-3.5 text-sm",
     size === "lg" && "h-11 px-5 text-sm",
     variant === "primary" &&
-      "border-primary-strong bg-brand-strong text-primary-fg shadow-[0_1px_2px_rgb(21_24_39/0.12)] hover:shadow-glow hover:brightness-110 active:brightness-95",
+      "border-primary-strong bg-primary-strong text-primary-fg shadow-control hover:border-primary-hover hover:bg-primary-hover hover:shadow-glow active:brightness-95",
     variant === "soft" && "border-accent/50 bg-accent-soft text-accent-ink hover:border-accent hover:bg-accent-tint",
     variant === "secondary" &&
       "border-borderc-control bg-surface-card text-content-primary hover:border-primary/70 hover:bg-primary-soft/60 hover:text-primary-ink active:bg-primary-soft",

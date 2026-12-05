@@ -140,11 +140,11 @@ export function CandidateTile({
     .toUpperCase();
 
   return (
-    <div className={cn("relative overflow-hidden rounded-modal border border-white/10 bg-[#151827]", className)}>
+    <div className={cn("relative overflow-hidden rounded-modal border border-white/10 bg-stage", className)}>
       <video ref={video} autoPlay playsInline muted className={cn("h-full w-full -scale-x-100 object-cover", !hasVideo && "invisible")} />
       {!hasVideo && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/80">
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand text-lg font-semibold text-white">{initials || "You"}</span>
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand text-lg font-semibold text-primary-fg">{initials || "You"}</span>
           <span className="text-xs">{camera === "granted" ? "Camera off" : `Camera: ${permissionText(camera)}`}</span>
         </div>
       )}
@@ -237,7 +237,7 @@ export function ControlBar({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-modal border border-white/10 bg-[#20243A]/95 px-3 py-2.5 shadow-pop backdrop-blur sm:px-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-modal border border-white/10 bg-stage-bar/95 px-3 py-2.5 shadow-pop backdrop-blur sm:px-4">
       <div className="flex items-center gap-2">
         <CtrlButton label={micOn ? "Mute microphone" : "Unmute microphone"} onClick={onMic} active={micOn} pressed={!micOn}>
           {micOn ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}

@@ -134,7 +134,7 @@ function initials(name: string) {
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-brand-strong text-white shadow-glow">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-primary-strong text-primary-fg shadow-glow">
         <AudioWaveform className="h-[17px] w-[17px]" strokeWidth={2.2} />
       </span>
       {!compact && (
@@ -257,7 +257,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           />
                           {!compact && <span className="truncate">{item.label}</span>}
                           {!compact && item.badge && (
-                            <span className="ml-auto rounded-md bg-brand-strong px-1.5 py-px text-[10px] font-semibold text-white">{item.badge}</span>
+                            <span className="ml-auto rounded-md bg-primary-strong px-1.5 py-px text-[10px] font-semibold text-primary-fg">{item.badge}</span>
                           )}
                         </Link>
                       </li>

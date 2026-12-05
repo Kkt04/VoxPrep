@@ -1,62 +1,92 @@
 /*
- * VoxPrep design tokens: a blue–purple identity for light and dark themes.
+ * VoxPrep design tokens: the "Plum & Soft Linen" identity, for light and dark themes.
  * Values are RGB channels so Tailwind opacity modifiers (bg-primary/10) work.
- * Contrast targets: body text ≥ 4.5:1 on its surface, control edges ≥ 3:1, white on primary-strong ≥ 4.5:1.
+ * Every colour in the UI resolves to one of these tokens (via tailwind.config.ts); components never use raw hex.
  *
- *   Electric Blue #4776E6   Deep Blue #3155B8   Soft Purple #8B5CF6   Deep Purple #6D45D9
- *   Light Blue    #E8F0FF   Light Purple #F0EAFE  Dark bg #151827      Dark surface #20243A
+ *   Charcoal   #2C2C2C  primary text, headings
+ *   Deep Plum  #612D53  primary actions, active states, branding
+ *   Rose Plum  #853953  hover, focus and accent states
+ *   Soft Linen #F3F4F4  application background
+ *
+ * Neutrals carry a faint plum undertone so greys sit with the brand instead of reading blue or green.
+ * Contrast targets: body text ≥ 4.5:1 on its surface, control edges ≥ 3:1, white on primary-strong ≥ 4.5:1
+ * (white on Deep Plum is 10.6:1, on Rose Plum 7.9:1).
+ * Chart series were validated with the dataviz palette validator (lightness band, chroma, CVD and
+ * normal-vision separation, contrast) against the card surface of each theme.
  */
 :root {
   color-scheme: light;
-  --c-canvas: 246 247 252;
+
+  /* Raw palette (reference only; components consume the semantic tokens below). */
+  --color-charcoal: 44 44 44;
+  --color-deep-plum: 97 45 83;
+  --color-rose-plum: 133 57 83;
+  --color-soft-linen: 243 244 244;
+
+  /* Surfaces & neutrals */
+  --c-canvas: var(--color-soft-linen);
   --c-card: 255 255 255;
-  --c-elevated: 239 242 251;
-  --c-inset: 250 251 255;
-  --c-border: 226 229 240;
-  --c-border-strong: 204 209 226;
-  --c-control: 134 143 170;
-  --c-text: 32 36 58;
-  --c-text-2: 72 78 104;
-  --c-text-muted: 105 115 134;
-  --c-text-faint: 150 158 180;
+  --c-elevated: 238 235 237;
+  --c-inset: 249 248 249;
+  --c-border: 228 224 227;
+  --c-border-strong: 207 201 205;
+  --c-control: 138 130 136;
+  --c-text: var(--color-charcoal);
+  --c-text-2: 76 71 75;
+  --c-text-muted: 107 100 105;
+  --c-text-faint: 152 145 150;
 
-  --c-primary: 71 118 230;
-  --c-primary-2: 124 157 240;
-  --c-primary-strong: 49 85 184;
-  --c-primary-hover: 40 72 162;
+  /* Brand: Deep Plum */
+  --c-primary: var(--color-deep-plum);
+  --c-primary-2: 168 109 147;
+  --c-primary-strong: var(--color-deep-plum);
+  --c-primary-hover: var(--color-rose-plum);
   --c-primary-fg: 255 255 255;
-  --c-primary-ink: 49 85 184;
-  --c-primary-soft: 232 240 255;
-  --c-primary-tint: 208 223 253;
+  --c-primary-ink: var(--color-deep-plum);
+  --c-primary-soft: 245 236 242;
+  --c-primary-tint: 233 213 226;
 
-  --c-accent: 139 92 246;
-  --c-accent-strong: 109 69 217;
-  --c-accent-ink: 109 69 217;
-  --c-accent-soft: 240 234 254;
-  --c-accent-tint: 224 212 252;
+  /* Accent: Rose Plum */
+  --c-accent: var(--color-rose-plum);
+  --c-accent-strong: 112 44 68;
+  --c-accent-ink: var(--color-rose-plum);
+  --c-accent-soft: 248 236 240;
+  --c-accent-tint: 238 212 221;
 
-  --c-success: 22 163 74;
-  --c-success-ink: 21 128 61;
-  --c-success-soft: 236 250 241;
-  --c-success-line: 187 229 200;
-  --c-warning: 217 119 6;
-  --c-warning-ink: 176 80 8;
-  --c-warning-soft: 255 246 228;
-  --c-warning-line: 245 217 168;
-  --c-danger: 220 38 38;
-  --c-danger-hover: 185 28 28;
+  /* Status (kept distinct from the plum brand so state is never confused with emphasis) */
+  --c-success: 46 125 79;
+  --c-success-ink: 33 102 62;
+  --c-success-soft: 236 245 239;
+  --c-success-line: 190 222 202;
+  --c-warning: 180 116 24;
+  --c-warning-ink: 140 86 12;
+  --c-warning-soft: 252 245 230;
+  --c-warning-line: 238 214 168;
+  --c-danger: 190 52 44;
+  --c-danger-hover: 158 38 32;
   --c-danger-fg: 255 255 255;
-  --c-danger-ink: 196 30 30;
-  --c-danger-soft: 253 240 241;
-  --c-danger-line: 245 194 196;
-  --c-note: 109 69 217;
-  --c-overlay: 21 24 39;
+  --c-danger-ink: 168 40 34;
+  --c-danger-soft: 252 239 237;
+  --c-danger-line: 242 196 191;
+  --c-note: var(--color-rose-plum);
+  --c-overlay: var(--color-charcoal);
 
   /* Gradients are reserved for primary actions, the AI interviewer and headline metrics. */
-  --grad-brand: linear-gradient(135deg, rgb(71 118 230) 0%, rgb(109 69 217) 100%);
-  --grad-brand-strong: linear-gradient(135deg, rgb(49 85 184) 0%, rgb(109 69 217) 100%);
-  --grad-brand-soft: linear-gradient(135deg, rgb(232 240 255) 0%, rgb(240 234 254) 100%);
-  --glow-brand: 0 10px 30px -12px rgb(71 118 230 / 0.55), 0 4px 14px -6px rgb(109 69 217 / 0.35);
+  --grad-brand: linear-gradient(135deg, rgb(97 45 83) 0%, rgb(133 57 83) 100%);
+  --grad-brand-strong: linear-gradient(135deg, rgb(97 45 83) 0%, rgb(122 50 78) 100%);
+  --grad-brand-soft: linear-gradient(135deg, rgb(245 236 242) 0%, rgb(248 236 240) 100%);
+  --glow-brand: 0 10px 28px -14px rgb(97 45 83 / 0.55), 0 4px 12px -6px rgb(133 57 83 / 0.3);
+  --shadow-tint: 44 44 44;
+
+  /* Categorical chart series (validated; order is fixed, never cycled). */
+  --series-1: #8e3a78;
+  --series-2: #bf6e14;
+  --series-3: #008c7a;
+  --series-4: #5468c4;
+
+  /* Interview room: a dark stage in both themes so camera video reads well. */
+  --c-stage: 30 26 29;
+  --c-stage-bar: 40 34 38;
 
   --bg-canvas: rgb(var(--c-canvas));
   --bg-card: rgb(var(--c-card));
@@ -70,10 +100,10 @@
   --text-faint: rgb(var(--c-text-faint));
   --brand: rgb(var(--c-primary));
   --brand-soft: rgb(var(--c-primary-soft));
-  --chart-1: rgb(var(--c-primary));
-  --chart-2: rgb(var(--c-accent));
-  --chart-3: rgb(var(--c-warning));
-  --chart-4: rgb(var(--c-primary-2));
+  --chart-1: var(--series-1);
+  --chart-2: var(--series-2);
+  --chart-3: var(--series-3);
+  --chart-4: var(--series-4);
   --chart-5: rgb(var(--c-success));
   --chart-grid: rgb(var(--c-border));
   --chart-axis: rgb(var(--c-text-muted));
@@ -81,54 +111,66 @@
 
 :root.dark {
   color-scheme: dark;
-  --c-canvas: 21 24 39;
-  --c-card: 32 36 58;
-  --c-elevated: 42 47 74;
-  --c-inset: 26 30 49;
-  --c-border: 52 58 90;
-  --c-border-strong: 70 77 112;
-  --c-control: 112 121 162;
-  --c-text: 238 240 250;
-  --c-text-2: 186 192 216;
-  --c-text-muted: 150 157 186;
-  --c-text-faint: 118 126 158;
 
-  --c-primary: 123 157 255;
-  --c-primary-2: 165 189 255;
-  --c-primary-strong: 68 105 216;
-  --c-primary-hover: 86 122 230;
+  /* Surfaces & neutrals: warm charcoal with a plum undertone */
+  --c-canvas: 26 23 25;
+  --c-card: 37 33 36;
+  --c-elevated: 48 43 47;
+  --c-inset: 31 28 30;
+  --c-border: 60 53 58;
+  --c-border-strong: 80 72 78;
+  --c-control: 136 126 133;
+  --c-text: var(--color-soft-linen);
+  --c-text-2: 210 203 208;
+  --c-text-muted: 168 159 165;
+  --c-text-faint: 128 120 125;
+
+  /* Brand: plum lifted for dark surfaces; buttons keep a deep fill with white text (6.9:1). */
+  --c-primary: 214 141 186;
+  --c-primary-2: 231 180 211;
+  --c-primary-strong: 138 63 116;
+  --c-primary-hover: 160 69 101;
   --c-primary-fg: 255 255 255;
-  --c-primary-ink: 165 189 255;
-  --c-primary-soft: 38 48 84;
-  --c-primary-tint: 52 66 112;
+  --c-primary-ink: 231 180 211;
+  --c-primary-soft: 58 37 52;
+  --c-primary-tint: 80 49 71;
 
-  --c-accent: 167 139 250;
-  --c-accent-strong: 117 80 224;
-  --c-accent-ink: 196 177 253;
-  --c-accent-soft: 46 38 82;
-  --c-accent-tint: 64 52 112;
+  --c-accent: 224 139 166;
+  --c-accent-strong: 160 69 101;
+  --c-accent-ink: 240 182 200;
+  --c-accent-soft: 61 37 48;
+  --c-accent-tint: 88 51 66;
 
-  --c-success: 74 222 128;
-  --c-success-ink: 110 231 155;
-  --c-success-soft: 26 52 48;
-  --c-success-line: 44 92 74;
-  --c-warning: 251 191 36;
-  --c-warning-ink: 252 205 90;
-  --c-warning-soft: 58 48 36;
-  --c-warning-line: 104 84 46;
-  --c-danger: 248 113 113;
-  --c-danger-hover: 252 150 150;
-  --c-danger-fg: 30 20 30;
-  --c-danger-ink: 252 165 165;
-  --c-danger-soft: 60 32 46;
-  --c-danger-line: 108 52 70;
-  --c-note: 196 177 253;
-  --c-overlay: 6 8 16;
+  --c-success: 112 200 142;
+  --c-success-ink: 142 216 167;
+  --c-success-soft: 28 46 36;
+  --c-success-line: 50 88 65;
+  --c-warning: 230 180 92;
+  --c-warning-ink: 240 200 122;
+  --c-warning-soft: 52 42 28;
+  --c-warning-line: 98 80 46;
+  --c-danger: 240 122 112;
+  --c-danger-hover: 248 152 142;
+  --c-danger-fg: 30 20 24;
+  --c-danger-ink: 248 162 152;
+  --c-danger-soft: 60 31 33;
+  --c-danger-line: 106 52 54;
+  --c-note: 240 182 200;
+  --c-overlay: 8 6 8;
 
-  --grad-brand: linear-gradient(135deg, rgb(91 130 240) 0%, rgb(139 92 246) 100%);
-  --grad-brand-strong: linear-gradient(135deg, rgb(68 105 216) 0%, rgb(117 80 224) 100%);
-  --grad-brand-soft: linear-gradient(135deg, rgb(38 48 84) 0%, rgb(46 38 82) 100%);
-  --glow-brand: 0 10px 30px -12px rgb(91 130 240 / 0.6), 0 4px 16px -6px rgb(139 92 246 / 0.45);
+  --grad-brand: linear-gradient(135deg, rgb(138 63 116) 0%, rgb(160 69 101) 100%);
+  --grad-brand-strong: linear-gradient(135deg, rgb(138 63 116) 0%, rgb(160 69 101) 100%);
+  --grad-brand-soft: linear-gradient(135deg, rgb(58 37 52) 0%, rgb(61 37 48) 100%);
+  --glow-brand: 0 10px 30px -12px rgb(160 69 101 / 0.55), 0 4px 14px -6px rgb(138 63 116 / 0.4);
+  --shadow-tint: 0 0 0;
+
+  --series-1: #c77bb0;
+  --series-2: #d27c2c;
+  --series-3: #1faa97;
+  --series-4: #6f88ec;
+
+  --c-stage: 20 17 19;
+  --c-stage-bar: 34 29 33;
 
   --bg-canvas: rgb(var(--c-canvas));
   --bg-card: rgb(var(--c-card));
@@ -142,10 +184,10 @@
   --text-faint: rgb(var(--c-text-faint));
   --brand: rgb(var(--c-primary));
   --brand-soft: rgb(var(--c-primary-soft));
-  --chart-1: rgb(var(--c-primary));
-  --chart-2: rgb(var(--c-accent));
-  --chart-3: rgb(var(--c-warning));
-  --chart-4: rgb(var(--c-primary-2));
+  --chart-1: var(--series-1);
+  --chart-2: var(--series-2);
+  --chart-3: var(--series-3);
+  --chart-4: var(--series-4);
   --chart-5: rgb(var(--c-success));
   --chart-grid: rgb(var(--c-border));
   --chart-axis: rgb(var(--c-text-muted));

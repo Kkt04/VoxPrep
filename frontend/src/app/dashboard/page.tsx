@@ -51,7 +51,7 @@ import { INTERVIEW_TYPE_LABELS, liveInterviewApi, type LiveSession } from "@/lib
 import type { DashboardData } from "@/lib/api/types";
 import { cn, formatDate, formatDateTime, formatDuration, getGreeting } from "@/lib/utils";
 
-type Tone = "blue" | "purple" | "neutral";
+type Tone = "plum" | "rose" | "neutral";
 
 function StatCard({
   label,
@@ -62,7 +62,7 @@ function StatCard({
   sub,
   icon,
   delta,
-  tone = "blue",
+  tone = "plum",
   href,
   tip,
 }: {
@@ -96,8 +96,8 @@ function StatCard({
         <span
           className={cn(
             "flex h-8 w-8 items-center justify-center rounded-[10px] transition-transform duration-200 group-hover:scale-110",
-            tone === "blue" && "bg-primary-soft text-primary-ink",
-            tone === "purple" && "bg-accent-soft text-accent-ink",
+            tone === "plum" && "bg-primary-soft text-primary-ink",
+            tone === "rose" && "bg-accent-soft text-accent-ink",
             tone === "neutral" && "bg-surface-elevated text-content-secondary"
           )}
         >
@@ -474,7 +474,7 @@ export default function DashboardPage() {
                 sub="Concept depth & accuracy (out of 100)"
                 delta={data.overview.improvement_vs_previous}
                 icon={<Target className="h-4 w-4" />}
-                tone="purple"
+                tone="rose"
                 href="/workspace/progress"
                 tip="Average of the evidence-based technical score across completed interviews. The badge shows change versus your previous interview."
               />
@@ -504,7 +504,7 @@ export default function DashboardPage() {
                 value={data.overview.avg_communication_score}
                 sub="Structure, pacing & clarity"
                 icon={<MessageSquare className="h-4 w-4" />}
-                tone="purple"
+                tone="rose"
                 href="/workspace/progress"
               />
               <StatCard

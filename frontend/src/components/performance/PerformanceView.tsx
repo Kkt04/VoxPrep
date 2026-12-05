@@ -2,7 +2,7 @@
 
 /**
  * Performance built from real records only (completed interviews + practice attempts). Every chart has an honest
- * empty state; nothing is estimated. Series colors come from the validated `.perf-viz` tokens (globals.css).
+ * empty state; nothing is estimated. Series colors come from the validated `--series-*` tokens (theme.css).
  */
 import React, { useState } from "react";
 import {
@@ -25,7 +25,7 @@ import { cn, formatDate } from "@/lib/utils";
 
 const AXIS = { fontSize: 11, fill: "var(--text-muted)" };
 
-/** Fixed order, matched to the validated adjacency (blue, orange, aqua, violet). */
+/** Fixed order, matched to the validated adjacency (plum, amber, teal, slate blue). */
 const SERIES = [
   { key: "overall", label: "Overall", color: "var(--series-1)" },
   { key: "communication", label: "Communication", color: "var(--series-2)" },

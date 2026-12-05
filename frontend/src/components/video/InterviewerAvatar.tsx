@@ -57,20 +57,20 @@ export function IllustratedAvatar({ state, levelRef, reducedMotion }: AvatarRend
     <svg viewBox="0 0 240 240" className="h-full w-full" aria-hidden>
       <defs>
         <linearGradient id="av-skin" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#F3E6FF" />
-          <stop offset="100%" stopColor="#DCD6FF" />
+          <stop offset="0%" stopColor="#F7EEF2" />
+          <stop offset="100%" stopColor="#EBD8E1" />
         </linearGradient>
         <linearGradient id="av-hair" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#3155B8" />
-          <stop offset="100%" stopColor="#6D45D9" />
+          <stop offset="0%" stopColor="#4A2140" />
+          <stop offset="100%" stopColor="#612D53" />
         </linearGradient>
         <linearGradient id="av-body" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#4776E6" />
-          <stop offset="100%" stopColor="#8B5CF6" />
+          <stop offset="0%" stopColor="#612D53" />
+          <stop offset="100%" stopColor="#853953" />
         </linearGradient>
         <radialGradient id="av-halo">
-          <stop offset="60%" stopColor="#8B5CF6" stopOpacity="0" />
-          <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0.55" />
+          <stop offset="60%" stopColor="#853953" stopOpacity="0" />
+          <stop offset="100%" stopColor="#853953" stopOpacity="0.55" />
         </radialGradient>
       </defs>
       <circle ref={halo} cx="120" cy="120" r="98" fill="url(#av-halo)" style={{ transition: "opacity 120ms" }} />
@@ -78,7 +78,7 @@ export function IllustratedAvatar({ state, levelRef, reducedMotion }: AvatarRend
       <path d="M48 232c6-40 36-60 72-60s66 20 72 60z" fill="url(#av-body)" />
       <path d="M104 176l16 18 16-18" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="3" strokeLinecap="round" />
       {/* neck */}
-      <rect x="108" y="146" width="24" height="30" rx="10" fill="#D5CCFA" />
+      <rect x="108" y="146" width="24" height="30" rx="10" fill="#E3CCD7" />
       {/* head */}
       <g className={cn(!reducedMotion && state === "thinking" && "origin-center animate-[breathe_3s_ease-in-out_infinite]")}>
         <path d="M66 98c0-36 24-58 54-58s54 22 54 58c0 8-2 14-4 18-6-22-22-34-50-34s-44 12-50 34c-2-4-4-10-4-18z" fill="url(#av-hair)" />
@@ -86,14 +86,14 @@ export function IllustratedAvatar({ state, levelRef, reducedMotion }: AvatarRend
         <path d="M76 96c8-20 26-30 48-30 20 0 34 8 40 22-14-8-32-10-50-6-16 4-28 8-38 14z" fill="url(#av-hair)" />
         {/* eyes */}
         <g className={cn(!reducedMotion && "animate-[blink_5.5s_infinite]")} style={{ transformOrigin: "120px 110px" }}>
-          <ellipse cx="102" cy="110" rx="5" ry={state === "thinking" ? 3 : 5.5} fill="#20243A" />
-          <ellipse cx="138" cy="110" rx="5" ry={state === "thinking" ? 3 : 5.5} fill="#20243A" />
+          <ellipse cx="102" cy="110" rx="5" ry={state === "thinking" ? 3 : 5.5} fill="#2C2C2C" />
+          <ellipse cx="138" cy="110" rx="5" ry={state === "thinking" ? 3 : 5.5} fill="#2C2C2C" />
           <circle cx="104" cy="108" r="1.6" fill="#fff" />
           <circle cx="140" cy="108" r="1.6" fill="#fff" />
         </g>
         {/* brows lift a little while listening */}
-        <path d={state === "listening" ? "M93 97q9-6 18 0" : "M93 99q9-4 18 0"} stroke="#3155B8" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <path d={state === "listening" ? "M129 97q9-6 18 0" : "M129 99q9-4 18 0"} stroke="#3155B8" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <path d={state === "listening" ? "M93 97q9-6 18 0" : "M93 99q9-4 18 0"} stroke="#4A2140" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <path d={state === "listening" ? "M129 97q9-6 18 0" : "M129 99q9-4 18 0"} stroke="#4A2140" strokeWidth="3" fill="none" strokeLinecap="round" />
         <circle cx="94" cy="128" r="6" fill="#F5A8C8" opacity=".35" />
         <circle cx="146" cy="128" r="6" fill="#F5A8C8" opacity=".35" />
         {/* mouth */}
@@ -103,9 +103,9 @@ export function IllustratedAvatar({ state, levelRef, reducedMotion }: AvatarRend
           <path d={state === "listening" ? "M110 134q10 7 20 0" : "M111 135q9 4 18 0"} stroke="#7A2E5C" strokeWidth="3" fill="none" strokeLinecap="round" />
         )}
         {/* headset mic: signals "AI interviewer", not a person on a call */}
-        <path d="M74 112c-4 0-6 3-6 8v6c0 5 2 8 6 8" stroke="#20243A" strokeOpacity=".6" strokeWidth="4" fill="none" strokeLinecap="round" />
-        <path d="M70 132q10 18 34 12" stroke="#20243A" strokeOpacity=".6" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-        <circle cx="106" cy="143" r="3.5" fill="#8B5CF6" />
+        <path d="M74 112c-4 0-6 3-6 8v6c0 5 2 8 6 8" stroke="#2C2C2C" strokeOpacity=".6" strokeWidth="4" fill="none" strokeLinecap="round" />
+        <path d="M70 132q10 18 34 12" stroke="#2C2C2C" strokeOpacity=".6" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+        <circle cx="106" cy="143" r="3.5" fill="#853953" />
       </g>
     </svg>
   );
