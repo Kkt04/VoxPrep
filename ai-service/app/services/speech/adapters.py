@@ -88,7 +88,8 @@ class GroqWhisperAdapter(ASRAdapter):
         model = self.config.get("model") or s.groq_asr_model
         if not s.groq_api_key or not model:
             raise EngineNotInstalled("Groq Whisper is not configured: set GROQ_API_KEY and GROQ_ASR_MODEL")
-        data = {"model": model, "response_format": "json", "temperature": "0"}
+        # verbose_json adds segment timestamps and the detected language (same price as "json").
+        data = {"model": model, "response_format": "verbose_json", "temperature": "0"}
         if language:
             data["language"] = language
         with open(audio_path, "rb") as fh, httpx.Client(transport=GroqService.default_transport, timeout=60.0) as client:
@@ -100,7 +101,13 @@ class GroqWhisperAdapter(ASRAdapter):
             )
         if r.status_code >= 400:
             raise RuntimeError(f"Groq transcription failed (HTTP {r.status_code})")
-        return str(r.json().get("text", "")), language
+        body = r.json()
+        segments = [
+            {"start": round(float(seg.get("start", 0)), 2), "end": round(float(seg.get("end", 0)), 2), "text": str(seg.get("text", "")).strip()}
+            for seg in (body.get("segments") or [])
+            if isinstance(seg, dict)
+        ][:400]
+        return str(body.get("text", "")), body.get("language") or language, segments or None
 
 
 class MockAdapter(ASRAdapter):

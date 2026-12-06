@@ -85,8 +85,8 @@ export default function ActivityLogsPage() {
             </Select>
             <Input aria-label="Event type" value={action} onChange={(e) => setAction(e.target.value)} placeholder="Event (e.g. login, cv_viewed)" />
             <Input aria-label="From date" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-            <div className="flex gap-2">
-              <Input aria-label="To date" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <div className="flex min-w-0 gap-2">
+              <Input aria-label="To date" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="min-w-0 flex-1" />
               <Button type="submit" variant="secondary">
                 Filter
               </Button>

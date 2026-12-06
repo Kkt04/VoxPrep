@@ -37,6 +37,9 @@ import {
   type TurnRow,
 } from "../services/interviewService.js";
 import { activePrompt } from "../services/prompts.js";
+import { redactContacts } from "../lib/redact.js";
+import { aggregateSession, buildEvaluateRequest, evaluationColumns, runEvaluation } from "../services/answerEvaluation.js";
+import { config } from "../config.js";
 
 const ModeSpecIn = z.object({
   mode: z.string().default("technical"),
@@ -278,7 +281,7 @@ export function interviewsRouter() {
         target_role: body.target_role.trim(),
         difficulty: body.difficulty,
         n: modesList.reduce((s, m) => s + m.count, 0),
-        resume_text: resume?.extractedText ?? "",
+        resume_text: redactContacts(resume?.extractedText ?? ""),
         jd_text: jd?.rawText ?? "",
         focus_topics: body.focus_topics,
         modes: modesList,
@@ -402,21 +405,36 @@ export function interviewsRouter() {
 
       // From here on, any failure must not leave an orphaned recording behind.
       try {
+        const typed = answerText.trim() || transcriptText.trim();
         let resolvedTranscript = transcriptText.trim() || answerText.trim();
-        if (audioPath && audioBuf && asrProvider) {
+        // Server ASR: the provider the candidate picked, or (when they recorded audio but have no transcript) the
+        // configured default (Groq Whisper). Browser captions/typed text win when present and no provider was picked.
+        const provider = asrProvider && asrProvider !== "auto" ? asrProvider : !typed || asrProvider === "auto" ? config().defaultAsrProvider : "";
+        let asrError = "";
+        if (audioPath && audioBuf && provider) {
           try {
-            const { cfg, label } = await registeredAsrConfig(asrProvider);
-            const asr = await ai().transcribe(audioBuf, audioFilename ?? "audio.wav", asrProvider, cfg as Json);
+            const { cfg, label } = await registeredAsrConfig(provider);
+            const asr = await ai().transcribe(audioBuf, audioFilename ?? "audio.wav", provider, cfg as Json);
             if (asr.text.trim()) resolvedTranscript = asr.text.trim();
             usedProvider = label;
           } catch (e) {
-            const msg = e instanceof HttpError ? e.message : (e as Error)?.message ?? String(e);
-            asrNote = `ASR (${asrProvider}) unavailable: ${msg}`;
+            asrError = e instanceof HttpError ? e.message : (e as Error)?.message ?? String(e);
+            asrNote = `Speech-to-text (${provider}) failed: ${asrError}`;
+            logger.warn({ event: "asr_failed", sessionId: session.id, turnId: turn.id, provider, err: asrError.slice(0, 200) }, "Transcription failed");
           }
         }
 
         const finalAnswer = answerText.trim() || resolvedTranscript;
-        if (!finalAnswer && !audioPath) {
+        if (!finalAnswer) {
+          // Never evaluate a placeholder: nothing was captured, so nothing is scored and the turn stays open.
+          if (audioPath) {
+            throw new HttpError(
+              422,
+              asrError
+                ? `We couldn't transcribe your recording (${asrError.slice(0, 160)}). Nothing was scored. Record again or type your answer.`
+                : "No speech was recognised in your recording, so nothing was scored. Record again closer to the microphone, or type your answer."
+            );
+          }
           throw new HttpError(422, "Provide either an audio recording or a written/transcribed answer");
         }
 
@@ -435,37 +453,11 @@ export function interviewsRouter() {
         const [resume] = session.resumeId
           ? await db().select().from(resumeDocuments).where(eq(resumeDocuments.id, session.resumeId)).limit(1)
           : [];
-        const [jd] = session.jobDescriptionId
-          ? await db().select().from(jobDescriptions).where(eq(jobDescriptions.id, session.jobDescriptionId)).limit(1)
-          : [];
-
-        // Expected concepts: the turn's seed, else the bank item's expected_points by question text (as evaluator.py).
-        let expected = [...(turn.expectedConcepts ?? [])];
-        if (!expected.length) {
-          const [bankItem] = await db()
-            .select({ expectedPoints: questionBank.expectedPoints })
-            .from(questionBank)
-            .where(eq(questionBank.questionText, turn.questionText))
-            .limit(1);
-          if (bankItem?.expectedPoints?.length) expected = bankItem.expectedPoints.map(String);
-        }
-        if (turn.interviewMode === "hr" && !expected.length) {
-          expected = ["situation context", "task ownership", "concrete action", "measurable result"];
-        }
 
         const allowFu = generateFollowup && !turn.isFollowup;
-        const ev = await ai().evaluate({
-          question: turn.questionText,
-          topic: turn.topic,
-          answer_text: finalAnswer || "(Audio submitted without transcript)",
-          speech_metrics: speech as unknown as Json,
-          interview_mode: turn.interviewMode,
-          expected_concepts: expected,
-          resume_summary: resume?.summary ?? "",
-          jd_summary: jd?.analysisSummary ?? "",
-          allow_followup: allowFu,
-          prompt: await activePrompt("answer_evaluation"),
-        });
+        const evalReq = await buildEvaluateRequest(turn, session, finalAnswer, speech as unknown as Json, allowFu);
+        const outcome = await runEvaluation(evalReq, { sessionId: session.id, turnId: turn.id });
+        const ev = outcome.ok ? outcome.ev : null;
 
         const result = await db().transaction(async (tx) => {
           // Lock the session row: serializes concurrent answers (turn_index shifting, duration accumulation).
@@ -494,20 +486,7 @@ export function interviewsRouter() {
               audioQualityStatus: String(speech.audio_quality_status ?? "unknown").slice(0, 20),
               audioAnalysis: (speech.audio_analysis ?? {}) as Record<string, unknown>,
               wordTimestamps: speech.word_timestamps,
-              technicalScore: ev.technical_score,
-              communicationScore: ev.communication_score,
-              overallScore: ev.overall_score,
-              rubricScores: ev.rubric_scores,
-              correctConcepts: ev.correct_concepts,
-              missingConcepts: ev.missing_concepts,
-              incorrectStatements: ev.incorrect_statements,
-              explanationGap: ev.explanation_gap,
-              transcriptEvidence: ev.transcript_evidence,
-              suggestedAnswer: ev.suggested_answer,
-              feedback: ev.feedback,
-              promptVersion: String(ev.prompt_version).slice(0, 40),
-              modelIdentifier: String(ev.model_identifier).slice(0, 80),
-              evaluationMode: String(ev.evaluation_mode).slice(0, 40),
+              ...evaluationColumns(outcome),
               answeredAt: new Date(),
             })
             .where(and(eq(interviewTurns.id, turn.id), isNull(interviewTurns.answeredAt)))
@@ -515,7 +494,7 @@ export function interviewsRouter() {
           if (!updated) throw new HttpError(409, "This question has already been answered");
 
           // Resume claim practice count when the question was grounded in a claim.
-          if ((updated.groundedIn ?? "").includes("Resume claim:") && resume) {
+          if (ev && (updated.groundedIn ?? "").includes("Resume claim:") && resume) {
             const resumeClaimRows = await tx.select().from(resumeClaims).where(eq(resumeClaims.resumeId, resume.id));
             const hits = resumeClaimRows.filter((c) => c.title && updated.groundedIn.includes(c.title)).map((c) => c.id);
             if (hits.length) {
@@ -535,8 +514,8 @@ export function interviewsRouter() {
           await tx.update(interviewSessions).set({ durationS: newDur }).where(eq(interviewSessions.id, s.id));
 
           let followup: TurnRow | null = null;
-          const fuText = ev.followup_question;
-          if (fuText && allowFu) {
+          const fuText = ev?.followup_question;
+          if (ev && fuText && allowFu) {
             // Shift later turns by +1 in two steps (via negatives) so UNIQUE(session_id, turn_index) holds per row.
             const later = and(eq(interviewTurns.sessionId, s.id), gt(interviewTurns.turnIndex, updated.turnIndex));
             await tx.update(interviewTurns).set({ turnIndex: sql`-(${interviewTurns.turnIndex} + 1)` }).where(later);
@@ -566,25 +545,61 @@ export function interviewsRouter() {
 
         logger.info(
           {
-            event: "interview_turn_evaluated",
+            event: "interview_turn_answered",
             sessionId: session.id,
             turnId: result.updated.id,
             hasAudio: Boolean(audioPath),
             asrProvider: usedProvider || null,
+            evaluationStatus: result.updated.evaluationStatus,
             evaluationMode: result.updated.evaluationMode,
+            overallScore: result.updated.overallScore,
           },
-          "Interview turn evaluated"
+          "Interview turn answered"
         );
         res.json({
           turn: await turnDict(result.updated, { includeWaveform: true }),
           followup_turn: result.followup ? await turnDict(result.followup) : null,
           asr_note: asrNote,
+          evaluation_error: outcome.ok ? null : outcome.error,
           session_duration_s: result.newDur,
         });
       } catch (e) {
         await discardFile(audioPath);
         throw e;
       }
+    })
+  );
+
+  // ---------- retry a failed evaluation ----------
+  r.post(
+    "/:sessionId/turns/:turnId/evaluate",
+    ah(async (req, res) => {
+      const user = me(req);
+      const session = await getSessionFor(user, intParam(req.params.sessionId, "session_id"));
+      const turnId = intParam(req.params.turnId, "turn_id");
+      const [turn] = await db().select().from(interviewTurns).where(eq(interviewTurns.id, turnId)).limit(1);
+      if (!turn || turn.sessionId !== session.id) throw new HttpError(404, "Interview turn not found");
+      if (turn.answeredAt === null || !turn.answerText.trim()) throw new HttpError(409, "This question has no saved answer to evaluate");
+      if (turn.evaluationStatus === "evaluated") return void res.json({ turn: await turnDict(turn), evaluation_error: null });
+
+      const speech = {
+        speaking_rate_wpm: turn.speakingRateWpm,
+        filler_count: turn.fillerCount,
+        avg_pause_s: turn.avgPauseS,
+        audio_quality_status: turn.audioQualityStatus,
+      } as unknown as Json;
+      const evalReq = await buildEvaluateRequest(turn, session, turn.answerText, speech, false);
+      const outcome = await runEvaluation(evalReq, { sessionId: session.id, turnId: turn.id });
+      const [updated] = await db()
+        .update(interviewTurns)
+        .set(evaluationColumns(outcome))
+        .where(and(eq(interviewTurns.id, turn.id), eq(interviewTurns.sessionId, session.id)))
+        .returning();
+      logger.info(
+        { event: "interview_turn_reevaluated", sessionId: session.id, turnId: turn.id, evaluationStatus: updated.evaluationStatus },
+        "Evaluation retried"
+      );
+      res.json({ turn: await turnDict(updated), evaluation_error: outcome.ok ? null : outcome.error });
     })
   );
 
@@ -728,14 +743,21 @@ export function interviewsRouter() {
       if (session.status === "completed") return void res.json(await sessionDetail(session));
 
       const turns = await sessionTurns(session.id);
-      const answered = turns.filter((t) => t.answeredAt !== null && t.overallScore !== null);
-      if (!answered.length) throw new HttpError(422, "Answer at least one question before completing the interview");
-
-      const sumOf = (k: "technicalScore" | "communicationScore" | "overallScore") =>
-        answered.reduce((acc, t) => acc + (t[k] !== null ? Number(t[k]) : 0), 0);
-      const techAvg = round(sumOf("technicalScore") / answered.length, 1);
-      const commAvg = round(sumOf("communicationScore") / answered.length, 1);
-      const overallAvg = round(sumOf("overallScore") / answered.length, 1);
+      // Scoring policy (see services/answerEvaluation.ts aggregateSession): evaluated turns only, follow-ups weigh
+      // 0.5; failed/unanswered turns are excluded and never counted as zero.
+      const agg = aggregateSession(turns);
+      const answered = agg.evaluated;
+      if (!answered.length) {
+        throw new HttpError(
+          422,
+          agg.counts.failed
+            ? "None of your answers has been evaluated yet. Retry the failed evaluations before completing the interview."
+            : "Answer at least one question before completing the interview"
+        );
+      }
+      const techAvg = agg.technical as number;
+      const commAvg = agg.communication as number;
+      const overallAvg = agg.overall as number;
 
       const byTopic = new Map<string, number[]>();
       for (const t of answered) {

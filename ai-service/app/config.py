@@ -48,6 +48,28 @@ class Settings:
     vad_backend: str = field(default_factory=lambda: os.getenv("VAD_BACKEND", "auto").strip().lower() or "auto")
     vad_aggressiveness: int = field(default_factory=lambda: min(3, max(0, _int("VAD_AGGRESSIVENESS", 2))))
 
+    # ---- Answer evaluation (LLM-as-a-judge). Provider-agnostic: any OpenAI-compatible chat endpoint. ----
+    # EVAL_PROVIDER: groq | gemini | openrouter | openai | openai_compatible (needs EVAL_BASE_URL).
+    # Defaults: provider "groq" when GROQ_API_KEY is set; model EVAL_MODEL, else GROQ_MODEL for groq.
+    eval_provider: str = field(default_factory=lambda: os.getenv("EVAL_PROVIDER", "").strip().lower())
+    eval_model: str = field(default_factory=lambda: os.getenv("EVAL_MODEL", "").strip())
+    eval_api_key: str = field(default_factory=lambda: os.getenv("EVAL_API_KEY", "").strip())
+    eval_base_url: str = field(default_factory=lambda: os.getenv("EVAL_BASE_URL", "").strip())
+    eval_fallback_provider: str = field(default_factory=lambda: os.getenv("EVAL_FALLBACK_PROVIDER", "").strip().lower())
+    eval_fallback_model: str = field(default_factory=lambda: os.getenv("EVAL_FALLBACK_MODEL", "").strip())
+    eval_fallback_api_key: str = field(default_factory=lambda: os.getenv("EVAL_FALLBACK_API_KEY", "").strip())
+    eval_fallback_base_url: str = field(default_factory=lambda: os.getenv("EVAL_FALLBACK_BASE_URL", "").strip())
+    eval_timeout_s: float = field(default_factory=lambda: float(os.getenv("EVAL_TIMEOUT_S", "45") or 45))
+    eval_max_retries: int = field(default_factory=lambda: max(1, _int("EVAL_MAX_RETRIES", 3)))
+    eval_max_wait_s: float = field(default_factory=lambda: float(os.getenv("EVAL_MAX_WAIT_S", "20") or 20))
+    eval_reasoning_effort: str = field(default_factory=lambda: os.getenv("EVAL_REASONING_EFFORT", "low").strip() or "low")
+    # Offline/dev only: score with the keyword heuristic when no LLM is reachable (always labelled). Off by default
+    # so a provider outage yields a visible "evaluation failed" state instead of a made-up number.
+    eval_allow_heuristic: bool = field(default_factory=lambda: os.getenv("EVAL_ALLOW_HEURISTIC", "0") == "1")
+    gemini_api_key: str = field(default_factory=lambda: os.getenv("GEMINI_API_KEY", "").strip())
+    openrouter_api_key: str = field(default_factory=lambda: os.getenv("OPENROUTER_API_KEY", "").strip())
+    openai_api_key: str = field(default_factory=lambda: os.getenv("OPENAI_API_KEY", "").strip())
+
 
 def get_settings() -> Settings:
     return Settings()

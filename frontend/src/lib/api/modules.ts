@@ -105,7 +105,7 @@ export const workspaceApi = {
   uploadResume: (file: File) => {
     const fd = new FormData();
     fd.append("file", file);
-    return apiRequest<ResumeDocument>("/api/workspace/resumes", { method: "POST", body: fd });
+    return apiRequest<ResumeDocument>("/api/workspace/resumes", { method: "POST", body: fd, timeoutMs: 90_000 });
   },
   listClaims: () => apiRequest<ResumeClaim[]>("/api/workspace/claims"),
   updateClaim: (claimId: number, payload: Partial<Pick<ResumeClaim, "title" | "claim_text" | "technologies" | "quantified_impact" | "verified_explained">>) =>
@@ -116,13 +116,27 @@ export const workspaceApi = {
   downloadResume: (id: number) => apiFetchBlob(`/api/workspace/resumes/${id}/download`),
   deleteResume: (id: number) => apiRequest<{ deleted: boolean }>(`/api/workspace/resumes/${id}`, { method: "DELETE" }),
   listJDs: () => apiRequest<JobDescription[]>("/api/workspace/job-descriptions"),
+  uploadJD: (file: File, meta: { title?: string; company?: string } = {}) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    if (meta.title) fd.append("title", meta.title);
+    if (meta.company) fd.append("company", meta.company);
+    return apiRequest<JobDescription>("/api/workspace/job-descriptions/upload", { method: "POST", body: fd, timeoutMs: 90_000 });
+  },
+  updateJD: (id: number, payload: { title?: string; company?: string; raw_text?: string }) =>
+    apiRequest<JobDescription>(`/api/workspace/job-descriptions/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+      timeoutMs: 90_000,
+    }),
   createJD: (payload: { title: string; company: string; raw_text: string }) =>
     apiRequest<JobDescription>("/api/workspace/job-descriptions", {
       method: "POST",
       body: JSON.stringify(payload),
+      timeoutMs: 90_000,
     }),
   reanalyzeJD: (id: number) =>
-    apiRequest<JobDescription>(`/api/workspace/job-descriptions/${id}/analyze`, { method: "POST" }),
+    apiRequest<JobDescription>(`/api/workspace/job-descriptions/${id}/analyze`, { method: "POST", timeoutMs: 90_000 }),
   deleteJD: (id: number) =>
     apiRequest<{ deleted: boolean }>(`/api/workspace/job-descriptions/${id}`, { method: "DELETE" }),
   listQuestionBank: (params: { topic?: string; difficulty?: string; category?: string; q?: string; page?: number; page_size?: number } = {}) => {
@@ -251,13 +265,19 @@ export const interviewsApi = {
       turn: InterviewTurn;
       followup_turn: InterviewTurn | null;
       asr_note: string | null;
+      evaluation_error: string | null;
       session_duration_s: number;
     }>(`/api/interviews/${sessionId}/turns/${turnId}/answer`, {
       method: "POST",
       body: fd,
-      timeoutMs: 60000,
+      timeoutMs: 120000,
     });
   },
+  retryEvaluation: (sessionId: number, turnId: number) =>
+    apiRequest<{ turn: InterviewTurn; evaluation_error: string | null }>(`/api/interviews/${sessionId}/turns/${turnId}/evaluate`, {
+      method: "POST",
+      timeoutMs: 120000,
+    }),
   addNote: (sessionId: number, payload: { turn_id: number; timestamp_s: number; note_text: string }) =>
     apiRequest<{ id: number; turn_id: number; timestamp_s: number; note_text: string; created_at: string }>(
       `/api/interviews/${sessionId}/notes`,

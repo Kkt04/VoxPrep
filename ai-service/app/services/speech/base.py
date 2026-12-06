@@ -8,6 +8,8 @@ class ASRResult:
     text: str
     latency_ms: float
     language: str | None = None
+    # Optional word/segment timing: [{"start": s, "end": s, "text": str}]
+    segments: list | None = None
 
 
 class ASRAdapter(ABC):
@@ -21,5 +23,7 @@ class ASRAdapter(ABC):
 
     def transcribe(self, audio_path: str, language: str | None = None) -> ASRResult:
         t0 = time.perf_counter()
-        text, lang = self._transcribe(audio_path, language)
-        return ASRResult(text=text.strip(), latency_ms=(time.perf_counter() - t0) * 1000, language=lang)
+        out = self._transcribe(audio_path, language)
+        text, lang = out[0], out[1]
+        segments = out[2] if len(out) > 2 else None
+        return ASRResult(text=text.strip(), latency_ms=(time.perf_counter() - t0) * 1000, language=lang, segments=segments)

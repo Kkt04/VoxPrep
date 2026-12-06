@@ -23,6 +23,21 @@ const RUBRIC_LABELS: Record<string, string> = {
   problem_solving: "Problem-solving approach",
   explanation_quality: "Explanation quality",
   communication_clarity: "Communication clarity",
+  clarity: "Clarity of explanation",
+  practical_understanding: "Practical understanding",
+  structure: "Structure (STAR)",
+  example_quality: "Quality of example",
+  impact_reflection: "Impact & reflection",
+};
+
+const VERDICT_LABELS: Record<string, { label: string; tone: "success" | "accent" | "warning" | "danger" | "neutral" }> = {
+  excellent: { label: "Excellent", tone: "success" },
+  accurate: { label: "Accurate", tone: "success" },
+  correct_incomplete: { label: "Correct but incomplete", tone: "accent" },
+  partially_correct: { label: "Partially correct", tone: "warning" },
+  incorrect: { label: "Incorrect", tone: "danger" },
+  irrelevant: { label: "Off-topic", tone: "danger" },
+  no_answer: { label: "No real answer", tone: "danger" },
 };
 
 type Attempt = Awaited<ReturnType<typeof interviewsApi.questionHistory>>[number];
@@ -184,7 +199,15 @@ export function ReplayPanel({
 
   const isReviewer = user && (user.role === "reviewer" || user.role === "admin") && !sessionOwnerIsMe;
   const rubricEntries = Object.entries(turn.rubric_scores || {});
-  const aiLabel = turn.evaluation_mode === "groq" ? "AI-generated (Groq LLM)" : "Automated rubric (deterministic heuristic)";
+  const details = turn.evaluation_details || {};
+  const isJudge = turn.evaluation_mode === "llm_judge";
+  const evaluated = (turn.evaluation_status ?? (turn.overall_score != null ? "evaluated" : "pending")) === "evaluated";
+  const verdict = details.verdict ? VERDICT_LABELS[details.verdict] : undefined;
+  const aiLabel = isJudge
+    ? `LLM judge${details.model ? ` (${details.model})` : ""}`
+    : turn.evaluation_mode === "groq"
+      ? "AI-generated (Groq LLM)"
+      : "Automated rubric (deterministic heuristic)";
 
   return (
     <div className="mt-5 space-y-5 border-t border-borderc pt-5">
@@ -292,15 +315,40 @@ export function ReplayPanel({
           <div className="flex items-start justify-between gap-2">
             <div>
               <h3 id={`content-${turn.id}`} className="text-sm font-semibold text-content-primary">
-                Answer content
+                Answer evaluation
               </h3>
-              <p className="text-[11px] text-content-muted">What you said: correctness, completeness, reasoning</p>
+              <p className="text-[11px] text-content-muted">
+                {isJudge
+                  ? `Judged against this question${details.is_followup ? " (follow-up, with the previous answer as context)" : ""} · ${details.rubric_profile === "behavioral" ? "behavioral" : "technical"} rubric`
+                  : "What you said: correctness, completeness, reasoning"}
+              </p>
             </div>
-            <p className="text-xl font-semibold tabular-nums text-primary-ink">
-              {turn.technical_score ?? "—"}
-              <span className="text-xs text-content-muted">/100</span>
-            </p>
+            <div className="text-right">
+              <p className="text-xl font-semibold tabular-nums text-primary-ink">
+                {evaluated ? (isJudge ? turn.overall_score : turn.technical_score) ?? "—" : "—"}
+                <span className="text-xs text-content-muted">/100</span>
+              </p>
+              {evaluated && isJudge && turn.technical_score != null && (
+                <p className="text-[10px] text-content-muted">content {turn.technical_score} · clarity {turn.communication_score}</p>
+              )}
+            </div>
           </div>
+          {!evaluated && (
+            <p className="mt-3 rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-xs text-warning-ink">
+              {turn.evaluation_error || "This answer has not been evaluated yet."}
+            </p>
+          )}
+          {evaluated && (verdict || details.confidence != null) && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {verdict && <Badge tone={verdict.tone}>{verdict.label}</Badge>}
+              {details.meets_expected_concepts != null && (
+                <Badge tone={details.meets_expected_concepts ? "success" : "neutral"}>
+                  {details.meets_expected_concepts ? "Meets expected concepts" : "Expected concepts not fully met"}
+                </Badge>
+              )}
+              {details.confidence != null && <Badge tone="neutral">judge confidence {Math.round(details.confidence * 100)}%</Badge>}
+            </div>
+          )}
 
           {rubricEntries.length > 0 && (
             <div className="mt-3 space-y-1.5">
@@ -313,8 +361,24 @@ export function ReplayPanel({
                   <span className="w-8 text-right font-mono text-content-primary">{v}</span>
                 </div>
               ))}
+              {details.criteria && (
+                <details className="pt-1">
+                  <summary className="cursor-pointer text-[11px] font-medium text-primary-ink">Why these scores</summary>
+                  <ul className="mt-1.5 space-y-1.5">
+                    {Object.entries(details.criteria).map(([k, c]) => (
+                      <li key={k} className="text-[11px] leading-relaxed text-content-secondary">
+                        <span className="font-semibold text-content-primary">{RUBRIC_LABELS[k] || k}</span>
+                        {details.weights?.[k] != null && <span className="text-content-muted"> ({Math.round(details.weights[k] * 100)}%)</span>}: {c.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </div>
           )}
+
+          <ConceptList title="Strengths" items={details.strengths ?? []} tone="success" />
+          <ConceptList title="How to improve" items={details.improvements ?? []} tone="warning" />
 
           <ConceptList title="Correct concepts" items={turn.correct_concepts} tone="success" />
           <ConceptList title="Missing concepts" items={turn.missing_concepts} tone="warning" />
@@ -351,7 +415,7 @@ export function ReplayPanel({
             <span>{aiLabel}</span>
             <span>· prompt {turn.prompt_version || "—"}</span>
             {turn.model_identifier && <span>· model {turn.model_identifier}</span>}
-            {turn.answered_at && <span>· evaluated {formatDateTime(turn.answered_at)}</span>}
+            {(turn.evaluated_at || turn.answered_at) && evaluated && <span>· evaluated {formatDateTime(turn.evaluated_at || turn.answered_at!)}</span>}
           </div>
           {turn.human_review_score != null && (
             <div className="mt-2 rounded-lg border border-success/30 bg-success/5 p-2.5 text-xs">
@@ -377,10 +441,12 @@ export function ReplayPanel({
               </h3>
               <p className="text-[11px] text-content-muted">How you said it, measured from the audio signal and transcript</p>
             </div>
-            <p className="text-xl font-semibold tabular-nums text-success-ink">
-              {turn.communication_score ?? "—"}
-              <span className="text-xs text-content-muted">/100</span>
-            </p>
+            {!isJudge && (
+              <p className="text-xl font-semibold tabular-nums text-success-ink">
+                {turn.communication_score ?? "—"}
+                <span className="text-xs text-content-muted">/100</span>
+              </p>
+            )}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
             <Metric label="Speaking pace" value={turn.speaking_rate_wpm != null ? `${turn.speaking_rate_wpm} WPM` : "—"} />
@@ -572,6 +638,22 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 function ConceptList({ title, items, tone }: { title: string; items: string[]; tone: "success" | "warning" | "danger" }) {
   if (!items || items.length === 0) return null;
+  const dot = { success: "bg-success", warning: "bg-warning", danger: "bg-danger" }[tone];
+  if (items.some((c) => c.length > 40)) {
+    return (
+      <div className="mt-3">
+        <p className="text-[11px] font-semibold text-content-primary">{title}</p>
+        <ul className="mt-1 space-y-1">
+          {items.map((c, i) => (
+            <li key={i} className="flex gap-2 text-xs leading-relaxed text-content-secondary">
+              <span aria-hidden className={cn("mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full", dot)} />
+              <span>{c}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
   return (
     <div className="mt-3">
       <p className="text-[11px] font-semibold text-content-primary">{title}</p>

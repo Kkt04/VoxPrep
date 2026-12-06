@@ -54,6 +54,7 @@ const CreateIn = z.object({
   difficulty: z.enum(DIFFICULTIES).default("intermediate"),
   duration_minutes: z.number().int().min(5).max(60).default(15),
   resume_id: z.number().int().nullable().optional(),
+  job_description_id: z.number().int().nullable().optional(),
   focus_skills: shortList,
   areas_of_interest: shortList,
   record_audio: z.boolean().default(false),
@@ -146,6 +147,7 @@ export function liveInterviewsRouter() {
         targetRole: body.target_role,
         focusSkills: body.focus_skills,
         interests: body.areas_of_interest,
+        jobDescriptionId: body.job_description_id,
       });
       const bank = await db().select().from(questionBank).orderBy(asc(questionBank.id));
       const plan = await ai().interviewerPlan({

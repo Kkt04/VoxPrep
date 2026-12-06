@@ -373,6 +373,8 @@ export function questionsRouter(): Router {
         jd_summary: "",
         allow_followup: false,
         prompt: await activePrompt("answer_evaluation"),
+        difficulty: q.difficulty,
+        category: q.category,
       });
       const [row] = await db()
         .insert(practiceAttempts)

@@ -9,7 +9,9 @@ import {
   CheckCircle2,
   Download,
   Flag,
+  Loader2,
   Mic,
+  RefreshCw,
   RotateCcw,
   Send,
   Square,
@@ -41,7 +43,8 @@ function InterviewDetailContent() {
   // Answer composer state
   const [answerText, setAnswerText] = useState("");
   const [referenceText, setReferenceText] = useState("");
-  const [asrProvider, setAsrProvider] = useState("");
+  const [asrProvider, setAsrProvider] = useState("auto");
+  const [evaluatingTurnId, setEvaluatingTurnId] = useState<number | null>(null);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [generateFollowup, setGenerateFollowup] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -101,6 +104,7 @@ function InterviewDetailContent() {
     }
 
     setSubmitting(true);
+    setEvaluatingTurnId(activeTurn.id);
     try {
       const res = await interviewsApi.submitAnswer(session.id, activeTurn.id, {
         audio,
@@ -108,15 +112,17 @@ function InterviewDetailContent() {
         answer_text: answerText.trim(),
         transcript_text: answerText.trim(),
         reference_transcript: referenceText.trim(),
-        asr_provider: asrProvider,
+        // "auto": the server transcribes recordings with its default ASR when there is no typed/caption text.
+        asr_provider: asrProvider === "auto" ? (answerText.trim() ? "" : "auto") : asrProvider,
         generate_followup: generateFollowup,
       });
 
-      if (res.asr_note) {
-        toast("info", "ASR Engine Note", res.asr_note);
+      if (res.evaluation_error) {
+        toast("error", "Answer saved, evaluation failed", res.evaluation_error);
       } else {
-        toast("success", "Answer evaluated", `Overall score: ${res.turn.overall_score}/100`);
+        toast("success", "Answer evaluated", `Score: ${res.turn.overall_score}/100`);
       }
+      if (res.asr_note) toast("info", "Speech-to-text", res.asr_note);
 
       recorder.resetRecording();
       setUploadedFile(null);
@@ -130,6 +136,22 @@ function InterviewDetailContent() {
       toast("error", "Submission failed", err instanceof Error ? err.message : "Could not submit answer");
     } finally {
       setSubmitting(false);
+      setEvaluatingTurnId(null);
+    }
+  };
+
+  const handleRetryEvaluation = async (turnId: number) => {
+    if (!session) return;
+    setEvaluatingTurnId(turnId);
+    try {
+      const res = await interviewsApi.retryEvaluation(session.id, turnId);
+      if (res.evaluation_error) toast("error", "Evaluation still unavailable", res.evaluation_error);
+      else toast("success", "Answer evaluated", `Score: ${res.turn.overall_score}/100`);
+      await reloadQuiet();
+    } catch (err) {
+      toast("error", "Retry failed", err instanceof Error ? err.message : "Could not evaluate");
+    } finally {
+      setEvaluatingTurnId(null);
     }
   };
 
@@ -223,10 +245,9 @@ function InterviewDetailContent() {
             </div>
           </div>
 
-          {session.evaluation_mode === "heuristic_fallback" || session.evaluation_mode === "question_bank_fallback" ? (
+          {session.evaluation_mode === "heuristic_fallback" ? (
             <div className="rounded-lg border border-warning/30 bg-warning/5 px-4 py-2.5 text-xs text-content-secondary">
-              Running with deterministic local rubric &amp; question-bank evaluation because `GROQ_API_KEY` / `GROQ_MODEL`
-              are not configured in the backend `.env`. Speech signal analysis and database persistence remain fully active.
+              This session&apos;s report was produced by the offline keyword rubric, not the LLM judge.
             </div>
           ) : null}
 
@@ -310,9 +331,10 @@ function InterviewDetailContent() {
                       key={t.id}
                       type="button"
                       onClick={() => setSelectedTurnId(t.id)}
+                      aria-current={selected ? "true" : undefined}
                       className={`w-full px-4 py-3 text-left transition-colors ${
                         selected ? "bg-primary/10" : "hover:bg-surface-elevated/60"
-                      }`}
+                      } ${t.is_followup ? "border-l-2 border-primary/40 pl-6" : ""}`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-content-primary">
@@ -328,14 +350,7 @@ function InterviewDetailContent() {
                             </span>
                           )}
                         </span>
-                        {t.answered_at ? (
-                          <span className="inline-flex items-center gap-1 font-mono text-xs text-success-ink">
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            {t.overall_score}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-content-muted">Pending</span>
-                        )}
+                        <TurnStatus turn={t} evaluating={evaluatingTurnId === t.id} />
                       </div>
                       <p className="mt-1 line-clamp-2 text-xs text-content-secondary">{t.question_text}</p>
                     </button>
@@ -349,19 +364,37 @@ function InterviewDetailContent() {
               {activeTurn && (
                 <Card className="p-5 sm:p-6">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <Badge tone="accent">{activeTurn.topic}</Badge>
                       <Badge tone="neutral">{activeTurn.difficulty}</Badge>
                       <Badge tone="neutral">{activeTurn.interview_mode.replace(/_/g, " ")}</Badge>
                       {activeTurn.is_followup && <Badge tone="warning">Adaptive Follow-up</Badge>}
                     </div>
-                    <span className="text-[11px] text-content-muted">Grounded in: {activeTurn.grounded_in}</span>
+                    <span className="min-w-0 break-words text-[11px] text-content-muted">Grounded in: {activeTurn.grounded_in}</span>
                   </div>
 
-                  <h2 className="mt-3 text-base font-semibold leading-snug text-content-primary sm:text-lg">
+                  <h2 className="mt-3 break-words text-base font-semibold leading-snug text-content-primary sm:text-lg">
                     {activeTurn.question_text}
                   </h2>
 
+                  {activeTurn.answered_at && (activeTurn.evaluation_status === "failed" || activeTurn.evaluation_status === "needs_answer") && (
+                    <div className="mt-4 flex flex-col gap-3 rounded-lg border border-warning-line bg-warning-soft p-3 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-xs text-warning-ink">
+                        {activeTurn.evaluation_error || "This answer has not been evaluated yet."}
+                      </p>
+                      {activeTurn.evaluation_status === "failed" && session.status !== "completed" && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          loading={evaluatingTurnId === activeTurn.id}
+                          onClick={() => handleRetryEvaluation(activeTurn.id)}
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          Retry evaluation
+                        </Button>
+                      )}
+                    </div>
+                  )}
                   {activeTurn.answered_at ? (
                     <ReplayPanel
                       sessionId={session.id}
@@ -438,15 +471,17 @@ function InterviewDetailContent() {
                             />
                           </label>
                           <div className="ml-auto flex items-center gap-2">
-                            <span className="text-[11px] text-content-muted">Backend ASR:</span>
+                            <span className="text-[11px] text-content-muted">Speech-to-text:</span>
                             <Select
                               value={asrProvider}
                               onChange={(e) => setAsrProvider(e.target.value)}
-                              className="h-7 w-36 text-xs"
+                              className="h-8 w-48 text-xs"
+                              aria-label="Speech-to-text engine"
                             >
-                              <option value="">None (Browser/Text)</option>
-                              <option value="faster_whisper">faster_whisper</option>
-                              <option value="vosk">vosk</option>
+                              <option value="auto">Automatic (Groq Whisper)</option>
+                              <option value="groq_whisper">Groq Whisper (always)</option>
+                              <option value="">Browser captions / typed only</option>
+                              <option value="faster_whisper">faster-whisper (self-hosted)</option>
                             </Select>
                           </div>
                         </div>
@@ -492,7 +527,7 @@ function InterviewDetailContent() {
                       <div className="flex justify-end">
                         <Button type="submit" loading={submitting} disabled={recorder.recording}>
                           <Send className="h-4 w-4" />
-                          Submit &amp; Evaluate Answer
+                          {submitting ? "Transcribing & evaluating…" : "Submit & Evaluate Answer"}
                         </Button>
                       </div>
                     </form>
@@ -513,4 +548,28 @@ export default function InterviewDetailPage() {
       <InterviewDetailContent />
     </Suspense>
   );
+}
+
+
+/** Status chip for a question in the list: never shows a score that was not produced by an evaluation. */
+function TurnStatus({ turn, evaluating }: { turn: InterviewTurn; evaluating: boolean }) {
+  if (evaluating) {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] text-primary-ink">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Evaluating
+      </span>
+    );
+  }
+  const status = turn.evaluation_status ?? (turn.answered_at ? (turn.overall_score != null ? "evaluated" : "failed") : "pending");
+  if (!turn.answered_at && status !== "needs_answer") return <span className="text-[11px] text-content-muted">Pending</span>;
+  if (status === "evaluated" && turn.overall_score != null) {
+    return (
+      <span className="inline-flex items-center gap-1 font-mono text-xs text-success-ink" title="Evaluated score out of 100">
+        <CheckCircle2 className="h-3.5 w-3.5" />
+        {turn.overall_score}
+      </span>
+    );
+  }
+  if (status === "needs_answer") return <Badge tone="warning">Needs answer</Badge>;
+  return <Badge tone="danger">Evaluation failed</Badge>;
 }

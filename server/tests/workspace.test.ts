@@ -172,7 +172,7 @@ describe("resumes and claims", () => {
   it("rejects invalid type (415), missing file (422) and empty file (422)", async () => {
     const bad = await api().post("/api/workspace/resumes").set(alice.h).attach("file", Buffer.from("mz"), "bad.exe");
     expect(bad.status).toBe(415);
-    expect(bad.body.detail).toBe("Unsupported resume file type '.exe'. Allowed: .pdf, .txt, .md");
+    expect(bad.body.detail).toBe("Unsupported resume file type '.exe'. Allowed: .pdf, .docx, .txt, .md");
     expect((await api().post("/api/workspace/resumes").set(alice.h).field("x", "y")).status).toBe(422);
     expect((await api().post("/api/workspace/resumes").set(alice.h).attach("file", Buffer.alloc(0), "empty.txt")).status).toBe(422);
   });
@@ -285,6 +285,40 @@ describe("job descriptions", () => {
 
     expect((await api().delete(`/api/workspace/job-descriptions/${jd.body.id}`).set(u.h)).body).toEqual({ deleted: true });
     expect((await api().get("/api/workspace/job-descriptions").set(u.h)).body).toEqual([]);
+  });
+
+  it("uploads a JD file, takes the title from the extraction placeholder, edits and re-analyzes", async () => {
+    const u = await signup(ctx.app);
+    await api().put("/api/workspace/profile").set(u.h).send({ skills: ["Python"], resume_details: { frameworks: ["FastAPI"], bogus: "dropped" } });
+    const prof = await api().get("/api/workspace/profile").set(u.h);
+    expect(prof.body.resume_details).toEqual({ frameworks: ["FastAPI"] });
+    const text = "Backend engineer needed. Requirements: Python, FastAPI, Kubernetes and PostgreSQL for our ASR platform.";
+    const up = await api().post("/api/workspace/job-descriptions/upload").set(u.h).attach("file", Buffer.from(text), "role.txt");
+    expect(up.status).toBe(201);
+    expect(up.body).toMatchObject({ title: "Untitled role", source_type: "file", source_filename: "role.txt" });
+    expect(up.body.matched_skills).toEqual(expect.arrayContaining(["Python", "FastAPI"]));
+    expect(up.body.parsed_details.required_skills).toContain("Kubernetes");
+    expect((await api().post("/api/workspace/job-descriptions/upload").set(u.h).attach("file", Buffer.from("x"), "role.exe")).status).toBe(415);
+    expect((await api().post("/api/workspace/job-descriptions/upload").set(u.h).attach("file", Buffer.from("tiny"), "role.txt")).status).toBe(422);
+
+    const patched = await api().patch(`/api/workspace/job-descriptions/${up.body.id}`).set(u.h).send({ title: "Platform Engineer" });
+    expect(patched.body.title).toBe("Platform Engineer");
+    const retext = await api()
+      .patch(`/api/workspace/job-descriptions/${up.body.id}`)
+      .set(u.h)
+      .send({ raw_text: "Now we need Terraform and Docker experience for infrastructure automation work." });
+    expect(retext.body.missing_skills).toContain("Docker");
+    expect(retext.body.raw_text).toMatch(/^Now we need/);
+    expect((await api().patch(`/api/workspace/job-descriptions/${up.body.id}`).set(bob.h).send({ title: "hijack" })).status).toBe(404);
+  });
+
+  it("returns resume profile suggestions without applying them", async () => {
+    const u = await signup(ctx.app);
+    const cv = "Jane Candidate\njane@example.com\nBuilt a Python FastAPI service that improved latency by 30%";
+    const up = await api().post("/api/workspace/resumes").set(u.h).attach("file", Buffer.from(cv), "jane.txt");
+    expect(up.status).toBe(201);
+    expect(up.body.parsed_profile).toMatchObject({ full_name: "Jane Candidate", email: "jane@example.com" });
+    expect((await api().get("/api/workspace/profile").set(u.h)).body.skills).toEqual([]); // nothing applied until confirmed
   });
 
   it("validates input", async () => {

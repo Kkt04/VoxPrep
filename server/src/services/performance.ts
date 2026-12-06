@@ -28,6 +28,8 @@ const mean = (xs: Array<number | null>) => {
 };
 /** rubric values are 0-10; scale to 0-100 */
 const rubric100 = (r: Record<string, number> | null | undefined, k: string) => (r && typeof r[k] === "number" ? round(r[k] * 10) : null);
+/** Problem solving: legacy 8-dimension rubric key, else the judge rubric's closest criterion. */
+const problemSolving = (r: Record<string, number> | null | undefined) => rubric100(r, "problem_solving") ?? rubric100(r, "practical_understanding");
 
 export const MIN_POINTS_FOR_TREND = 2;
 
@@ -64,7 +66,7 @@ export async function buildPerformance(userId: number) {
   const points: ScorePoint[] = [];
   for (const m of mocks) {
     if (m.status !== "completed" || m.overallScore === null) continue;
-    const ps = mean(turns.filter((t) => t.sessionId === m.id).map((t) => rubric100(t.rubric as Record<string, number>, "problem_solving")));
+    const ps = mean(turns.filter((t) => t.sessionId === m.id).map((t) => problemSolving(t.rubric as Record<string, number>)));
     points.push({
       date: iso(m.completedAt ?? m.startedAt)!,
       kind: "mock_interview",
@@ -100,7 +102,7 @@ export async function buildPerformance(userId: number) {
     overall: a.overallScore,
     technical: a.technicalScore,
     communication: a.communicationScore,
-    problem_solving: rubric100(a.rubricScores, "problem_solving"),
+    problem_solving: problemSolving(a.rubricScores),
   }));
 
   // Topic results: interview turns + practice attempts.

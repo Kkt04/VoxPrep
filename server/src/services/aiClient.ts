@@ -62,6 +62,8 @@ export interface ResumeParse {
   education: string[];
   achievements: string[];
   claims: Array<{ claim_type: string; title: string; claim_text: string; technologies: string[]; quantified_impact: string }>;
+  /** Profile suggestions extracted from the resume (contact details found locally; never guessed). */
+  profile?: Json;
 }
 export interface JdAnalysis {
   analysis_mode: string;
@@ -71,6 +73,8 @@ export interface JdAnalysis {
   missing_skills: string[];
   match_score: number | null;
   analysis_summary: string;
+  /** Structured JD fields (required/preferred skills, responsibilities, tools, competencies, ...). */
+  details?: Json;
 }
 export interface PromptRef {
   version: string;
@@ -130,6 +134,28 @@ export interface EvaluateReq {
   reference_answer?: string;
   allow_followup: boolean;
   prompt: PromptRef;
+  /** Judge context (optional). */
+  difficulty?: string;
+  category?: string;
+  jd_requirements?: string;
+  parent_question?: string;
+  parent_answer?: string;
+}
+/** Per-answer judge output kept for the report (criteria with reasons, verdict, confidence ...). */
+export interface EvaluationDetails {
+  judge_version?: string;
+  rubric_profile?: string;
+  weights?: Record<string, number>;
+  criteria?: Record<string, { score: number; reason: string }>;
+  verdict?: string;
+  strengths?: string[];
+  improvements?: string[];
+  meets_expected_concepts?: boolean;
+  confidence?: number;
+  provider?: string;
+  model?: string;
+  is_followup?: boolean;
+  [k: string]: unknown;
 }
 export interface Evaluation {
   technical_score: number;
@@ -147,6 +173,7 @@ export interface Evaluation {
   evaluation_mode: string;
   prompt_version: string;
   model_identifier: string;
+  evaluation_details?: EvaluationDetails;
 }
 export interface ReportReq {
   title: string;
@@ -206,6 +233,8 @@ export interface InterviewerCandidate {
   resume_text: string;
   weak_topics: string[];
   previous_avg_score: number | null;
+  /** Optional target job: structured JD fields plus the skills the candidate's resume/profile does not show. */
+  job?: Record<string, unknown>;
 }
 export interface InterviewerPlanReq {
   candidate: InterviewerCandidate;
@@ -264,6 +293,8 @@ export interface AiClient {
   compareRuns(base: Json[], cand: Json[], werThreshold: number): Promise<Json>;
   parseResume(file: Buffer, filename: string): Promise<ResumeParse>;
   extractSkills(text: string): Promise<string[]>;
+  /** Plain text of an uploaded .pdf/.docx/.txt/.md document (422 when unreadable). */
+  documentText(file: Buffer, filename: string): Promise<{ text: string; characters: number }>;
   analyzeJd(jdText: string, resumeSkills: string[], resumeSummary: string): Promise<JdAnalysis>;
   /** Direct Groq question generation (legacy /api/interview/questions). Throws HttpError(503) if Groq unconfigured. */
   simpleQuestions(resumeSummary: string, jdSummary: string, n: number, difficulty: string): Promise<Json>;
@@ -309,7 +340,10 @@ class HttpAiClient implements AiClient {
       // 4xx from the AI service are input problems (e.g. undecodable audio) and pass through; 5xx become 502.
       const status = res.status >= 500 ? (res.status === 503 ? 503 : 502) : res.status;
       logger.warn({ event: "ai_service_error", path, upstreamStatus: res.status, status, durationMs }, "AI service returned error");
-      throw new HttpError(status, data?.detail ?? `AI service error ${res.status}`);
+      const det = data?.detail as { code?: string; message?: string } | string | undefined;
+      const err = new HttpError(status, typeof det === "object" && det?.message ? det.message : (det ?? `AI service error ${res.status}`));
+      (err as HttpError & { code?: string }).code = typeof det === "object" ? det?.code : undefined;
+      throw err;
     }
     logger.debug({ event: "ai_service_call", path, status: res.status, durationMs }, "AI service call completed");
     return data as T;
@@ -362,6 +396,9 @@ class HttpAiClient implements AiClient {
   }
   async extractSkills(text: string) {
     return (await this.call<{ skills: string[] }>("/v1/text/skills", { json: { text } })).skills;
+  }
+  documentText(file: Buffer, filename: string) {
+    return this.call<{ text: string; characters: number }>("/v1/text/document", { form: this.fileForm(file, filename) });
   }
   analyzeJd(jdText: string, resumeSkills: string[], resumeSummary: string) {
     return this.call<JdAnalysis>("/v1/llm/jd-analyze", {

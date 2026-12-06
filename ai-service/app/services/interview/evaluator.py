@@ -207,8 +207,12 @@ def evaluate_turn_answer(
     allow_followup: bool = True,
     prompt: dict | None = None,
     reference_answer: str = "",
+    use_llm: bool = False,
 ) -> dict:
-    """Evidence-based evaluation across 8 rubric dimensions + anti-hallucination concept check.
+    """OFFLINE keyword heuristic (EVAL_ALLOW_HEURISTIC=1 only; the API uses app.services.evaluation.judge).
+    Kept for local demos without any LLM; results are labelled heuristic_fallback and are not an LLM judgement.
+
+    Evidence-based evaluation across 8 rubric dimensions + anti-hallucination concept check.
 
     expected_concepts_seed: the generated question's expected_concepts, or (resolved by the caller) the
     matching question-bank item's expected_points."""
@@ -228,7 +232,7 @@ def evaluate_turn_answer(
         f"audio_quality={speech_metrics.get('audio_quality_status')}"
     )
 
-    if GroqService.is_configured():
+    if use_llm and GroqService.is_configured():
         try:
             res = GroqService().evaluate_answer(
                 question=question,

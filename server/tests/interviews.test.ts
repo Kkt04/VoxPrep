@@ -327,9 +327,12 @@ describe("multi-mode, claims, replay studio, reviewer, compare", () => {
     expect(tr.word_timestamps.length).toBeGreaterThan(0);
     expect(tr.prompt_version).toBe("v2.0");
     const evReq = fake.calls.filter((c) => c.method === "evaluate").at(-1)!.args as EvaluateReq;
-    expect(evReq.resume_summary).toBe("Backend dev");
-    expect(evReq.jd_summary).toBe("jd summary");
+    // Privacy: resume context only for resume-grounded questions; the JD goes in as requirements.
+    expect(evReq.resume_summary).toBe("");
+    expect(evReq.jd_requirements).toMatch(/^Role: /);
     expect(evReq.allow_followup).toBe(false);
+    expect(evReq.difficulty).toBe(t1.difficulty);
+    expect(tr.evaluation_status).toBe("evaluated");
 
     // Claim-grounded turn bumps practiced_count
     const t2 = s1.turns[1];
@@ -504,32 +507,90 @@ describe("registered ASR config", () => {
       .field("answer_text", "typed answer")
       .field("generate_followup", "false");
     expect(r2.status).toBe(200);
-    expect(r2.body.asr_note).toMatch(/^ASR \(vosk\) unavailable: /);
+    expect(r2.body.asr_note).toMatch(/^Speech-to-text \(vosk\) failed: /);
     expect(r2.body.turn.asr_provider).toBe("");
   });
 });
 
 describe("transactions and cascades", () => {
-  it("evaluation failure leaves the turn unanswered, no followup row and no stored file", async () => {
+  it("evaluation failure saves the answer as failed (no score, no followup) and retry evaluates it", async () => {
     const s = await createInterview(alice.h, { question_count: 2 });
-    const before = audioFiles().length;
     fake.failEvaluate = true;
+    let turnId: number;
     try {
       const r = await api()
         .post(`/api/interviews/${s.id}/turns/${s.turns[0].id}/answer`)
         .set(alice.h)
         .attach("audio", makeWav(1), "a.wav")
-        .field("answer_text", "anything");
-      expect(r.status).toBe(500);
+        .field("answer_text", "indexes speed up reads but cost storage overhead");
+      expect(r.status).toBe(200);
+      expect(r.body.turn.evaluation_status).toBe("failed");
+      expect(r.body.turn.overall_score).toBeNull();
+      expect(r.body.evaluation_error).toMatch(/retry/i);
+      expect(r.body.followup_turn).toBeNull();
+      turnId = r.body.turn.id;
+      // Completing with only failed evaluations is refused (nothing is counted as zero).
+      const c = await api().post(`/api/interviews/${s.id}/complete`).set(alice.h);
+      expect(c.status).toBe(422);
+      expect(c.body.detail).toMatch(/Retry the failed evaluations/);
     } finally {
       fake.failEvaluate = false;
     }
     const turns = await db().select().from(interviewTurns).where(eq(interviewTurns.sessionId, s.id));
     expect(turns).toHaveLength(2);
-    expect(turns.every((t) => t.answeredAt === null && t.audioPath === null)).toBe(true);
-    const [sess] = await db().select().from(interviewSessions).where(eq(interviewSessions.id, s.id));
-    expect(sess.durationS).toBe(0);
+    const retry = await api().post(`/api/interviews/${s.id}/turns/${turnId!}/evaluate`).set(alice.h);
+    expect(retry.status).toBe(200);
+    expect(retry.body.turn.evaluation_status).toBe("evaluated");
+    expect(retry.body.turn.overall_score).toBeGreaterThan(0);
+    const [row] = await db().select().from(interviewTurns).where(eq(interviewTurns.id, turnId!));
+    expect(row.answerText).toBe("indexes speed up reads but cost storage overhead");
+    expect(row.evaluationError).toBe("");
+  });
+
+  it("audio with no transcript is rejected and never scored; the turn stays open and no file is kept", async () => {
+    const s = await createInterview(alice.h, { question_count: 1 });
+    const before = audioFiles().length;
+    const r = await api()
+      .post(`/api/interviews/${s.id}/turns/${s.turns[0].id}/answer`)
+      .set(alice.h)
+      .attach("audio", makeWav(1), "a.wav")
+      .field("asr_provider", "faster_whisper"); // fake returns "" for this provider -> nothing recognised
+    expect(r.status).toBe(422);
+    expect(r.body.detail).toMatch(/nothing was scored/i);
+    expect(fake.calls.filter((c) => c.method === "evaluate" && (c.args as EvaluateReq).answer_text.includes("without transcript"))).toHaveLength(0);
+    const [t] = await db().select().from(interviewTurns).where(eq(interviewTurns.sessionId, s.id));
+    expect(t.answeredAt).toBeNull();
+    expect(t.overallScore).toBeNull();
     expect(audioFiles().length).toBe(before);
+  });
+
+  it("different answers get independent scores stored on their own turns, stable on reload", async () => {
+    const s = await createInterview(alice.h, { question_count: 2 });
+    const [t1, t2] = s.turns;
+    const weak = await api().post(`/api/interviews/${s.id}/turns/${t1.id}/answer`).set(alice.h).type("form").send({ answer_text: "no idea", generate_followup: "false" });
+    const strong = await api()
+      .post(`/api/interviews/${s.id}/turns/${t2.id}/answer`)
+      .set(alice.h)
+      .type("form")
+      .send({ answer_text: "It speeds reads with a B-tree, at the price of storage overhead and write amplification on every insert.", generate_followup: "false" });
+    expect(weak.body.turn.overall_score).not.toBe(strong.body.turn.overall_score);
+    const reload = await api().get(`/api/interviews/${s.id}`).set(alice.h);
+    const byId = Object.fromEntries(reload.body.turns.map((t: { id: number; overall_score: number }) => [t.id, t.overall_score]));
+    expect(byId[t1.id]).toBe(weak.body.turn.overall_score);
+    expect(byId[t2.id]).toBe(strong.body.turn.overall_score);
+  });
+
+  it("follow-up evaluation receives the parent question and previous answer", async () => {
+    const s = await createInterview(alice.h, { question_count: 1 });
+    const a = await api().post(`/api/interviews/${s.id}/turns/${s.turns[0].id}/answer`).set(alice.h).type("form").send({ answer_text: "Indexes make reads faster." });
+    const fu = a.body.followup_turn;
+    expect(fu).toBeTruthy();
+    await api().post(`/api/interviews/${s.id}/turns/${fu.id}/answer`).set(alice.h).type("form").send({ answer_text: "Writes must update every index." });
+    const evReq = fake.calls.filter((c) => c.method === "evaluate").at(-1)!.args as EvaluateReq;
+    expect(evReq.question).toBe(fu.question_text);
+    expect(evReq.parent_question).toBe(s.turns[0].question_text);
+    expect(evReq.parent_answer).toBe("Indexes make reads faster.");
+    expect(evReq.allow_followup).toBe(false);
   });
 
   it("followups on consecutive turns keep turn_index unique and ordered", async () => {

@@ -63,6 +63,9 @@ export interface LiveSession {
     has_goals?: boolean;
     weak_topics?: string[];
     previous_avg_score?: number | null;
+    job_description_id?: number | null;
+    job_title?: string | null;
+    job_gaps?: string[];
   };
   started_at: string | null;
   paused_at: string | null;
@@ -134,6 +137,7 @@ export interface CreateLivePayload {
   difficulty: LiveDifficulty;
   duration_minutes: number;
   resume_id: number | null;
+  job_description_id?: number | null;
   focus_skills: string[];
   areas_of_interest: string[];
   record_audio: boolean;

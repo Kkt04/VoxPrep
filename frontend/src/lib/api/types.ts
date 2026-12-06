@@ -32,6 +32,7 @@ export interface CandidateProfile {
   readiness_completed: boolean;
   github_url: string;
   linkedin_url: string;
+  resume_details?: Record<string, unknown>;
   updated_at: string | null;
 }
 
@@ -59,6 +60,7 @@ export interface ResumeDocument {
   parsed_achievements: string[];
   claims: ResumeClaim[];
   summary: string;
+  parsed_profile?: ResumeProfileSuggestion;
   extracted_text: string;
   is_active: boolean;
   created_at: string;
@@ -76,7 +78,53 @@ export interface JobDescription {
   match_score: number | null;
   analysis_summary: string;
   analysis_mode: string;
+  parsed_details?: JobDescriptionDetails;
+  source_type?: "text" | "file" | string;
+  source_filename?: string;
   created_at: string;
+}
+
+export interface JobDescriptionDetails {
+  title?: string;
+  company?: string;
+  required_skills?: string[];
+  preferred_skills?: string[];
+  experience_required?: string;
+  responsibilities?: string[];
+  tools?: string[];
+  competencies?: string[];
+  qualifications?: string[];
+  keywords?: string[];
+  role_expectations?: string;
+  seniority?: string;
+  extraction_mode?: string;
+}
+
+/** Profile fields extracted from a resume. Empty when the resume does not state them. */
+export interface ResumeProfileSuggestion {
+  full_name?: string;
+  email?: string;
+  phone?: string;
+  location?: string;
+  headline?: string;
+  summary?: string;
+  education?: string;
+  university?: string;
+  graduation_year?: number | null;
+  years_experience?: number | null;
+  linkedin_url?: string;
+  github_url?: string;
+  programming_languages?: string[];
+  frameworks?: string[];
+  skills?: string[];
+  spoken_languages?: string[];
+  experience?: string[];
+  internships?: string[];
+  projects?: string[];
+  certifications?: string[];
+  achievements?: string[];
+  interests?: string[];
+  extraction_mode?: string;
 }
 
 export interface ReadinessProfile {
@@ -345,6 +393,11 @@ export interface InterviewTurn {
   prompt_version: string;
   model_identifier: string;
   evaluation_mode: string;
+  /** pending | evaluated | failed (saved, judge unavailable: retry) | needs_answer (no transcript captured) */
+  evaluation_status?: "pending" | "evaluated" | "failed" | "needs_answer";
+  evaluation_error?: string;
+  evaluation_details?: EvaluationDetails;
+  evaluated_at?: string | null;
   human_review_score: number | null;
   human_review_comment: string;
   bookmarked: boolean;
@@ -432,4 +485,20 @@ export interface QAAssignmentItem {
   due_date: string | null;
   notes: string;
   created_at: string;
+}
+
+/** LLM-judge output for one answer (see ai-service app/services/evaluation/judge.py). */
+export interface EvaluationDetails {
+  judge_version?: string;
+  rubric_profile?: "technical" | "behavioral";
+  weights?: Record<string, number>;
+  criteria?: Record<string, { score: number; reason: string }>;
+  verdict?: string;
+  strengths?: string[];
+  improvements?: string[];
+  meets_expected_concepts?: boolean;
+  confidence?: number;
+  provider?: string;
+  model?: string;
+  is_followup?: boolean;
 }

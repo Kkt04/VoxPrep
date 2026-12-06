@@ -49,4 +49,4 @@ async def transcribe(
             log_event(logging.ERROR, "asr_transcribe_failed", "ASR transcription failed", provider=provider, error=type(e).__name__)
             raise HTTPException(502, f"ASR provider '{provider}' failed: {type(e).__name__}: {e}"[:500])
     log_event(logging.INFO, "asr_transcribe_ok", "ASR transcription completed", provider=adapter.provider, latency_ms=round(res.latency_ms, 2))
-    return {"text": res.text, "latency_ms": round(res.latency_ms, 2), "language": res.language, "provider": adapter.provider}
+    return {"text": res.text, "latency_ms": round(res.latency_ms, 2), "language": res.language, "provider": adapter.provider, "segments": res.segments}

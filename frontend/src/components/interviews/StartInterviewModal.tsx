@@ -7,6 +7,7 @@ import { interviewsApi, workspaceApi } from "@/lib/api/modules";
 import type { InterviewModeSpec, JobDescription, ResumeClaim, ResumeDocument } from "@/lib/api/types";
 import { useToast } from "@/components/providers/ToastProvider";
 import { Button, Input, Modal, Select } from "@/components/ui/Primitives";
+import { JobDescriptionPicker } from "@/components/interviews/JobDescriptionPicker";
 
 type ModeInfo = { id: string; label: string; purpose: string };
 
@@ -302,20 +303,13 @@ export function StartInterviewModal({
               ))}
             </Select>
           </div>
-          <div>
-            <label htmlFor="sim-jd" className="mb-1.5 block text-xs font-medium text-content-secondary">
-              Job Description / Company
-            </label>
-            <Select id="sim-jd" value={jdId} onChange={(e) => setJdId(e.target.value)}>
-              <option value="">None</option>
-              {jds.map((j) => (
-                <option key={j.id} value={String(j.id)}>
-                  {j.title} {j.company ? `@ ${j.company}` : ""}
-                </option>
-              ))}
-            </Select>
-          </div>
         </div>
+        <JobDescriptionPicker
+          id="sim-jd"
+          value={jdId ? Number(jdId) : null}
+          onChange={(v) => setJdId(v === null ? "" : String(v))}
+          labelClassName="mb-1.5 block text-xs font-medium text-content-secondary"
+        />
 
         {usesClaims && (
           <div className="rounded-xl border border-borderc p-3">

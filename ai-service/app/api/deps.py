@@ -10,7 +10,7 @@ from fastapi import Header, HTTPException, UploadFile
 from app.config import get_settings
 
 AUDIO_EXT = {".wav", ".flac", ".mp3"}
-RESUME_EXT = {".pdf", ".txt", ".md"}
+RESUME_EXT = {".pdf", ".docx", ".txt", ".md"}
 
 
 def require_service_token(x_service_token: str | None = Header(default=None)) -> None:

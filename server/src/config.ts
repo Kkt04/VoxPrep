@@ -24,6 +24,8 @@ export interface AppConfig {
   maxRegistrationsPerHour: number;
   /** ASR for live video interviews: auto | groq_whisper | faster_whisper | browser. */
   liveAsrProvider: string;
+  /** Server-side ASR used for recorded mock-interview answers when the candidate did not pick one. */
+  defaultAsrProvider: string;
   /** Days consented interview audio is kept after the interview ends. */
   liveRecordingRetentionDays: number;
 }
@@ -56,6 +58,7 @@ export function loadConfig(): AppConfig {
     maxFailedLogins: int("AUTH_MAX_FAILED_LOGINS", 8),
     maxRegistrationsPerHour: int("AUTH_MAX_REGISTRATIONS_PER_HOUR", 30),
     liveAsrProvider: (process.env.LIVE_ASR_PROVIDER ?? "auto").trim().toLowerCase() || "auto",
+    defaultAsrProvider: (process.env.DEFAULT_ASR_PROVIDER ?? "groq_whisper").trim().toLowerCase(),
     liveRecordingRetentionDays: Math.max(1, int("LIVE_RECORDING_RETENTION_DAYS", 30)),
   };
 }

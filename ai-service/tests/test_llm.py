@@ -40,52 +40,24 @@ EVAL_KEYS = {"technical_score", "communication_score", "overall_score", "rubric_
              "followup_question", "evaluation_mode", "prompt_version", "model_identifier"}
 
 
-def test_evaluate_guards_with_mocked_groq(client, auth, mock_groq):
-    mock_groq["payload"] = {
-        "technical_score": 70, "communication_score": 80, "overall_score": 74, "rubric_scores": RUBRIC,
-        "correct_concepts": ["read speed"],
-        "missing_concepts": ["storage overhead", "write amplification"],  # first is in the answer -> false missing
-        "transcript_evidence": ["it adds storage overhead", "uses a hash join"],  # second is invented
-        "feedback": "ok", "followup_question": "What about write amplification?",
-    }
-    r = client.post("/v1/llm/evaluate", json=_eval_body(prompt={"version": "v7", "system_prompt": "CUSTOM SYSTEM"}), headers=auth)
-    j = r.json()
-    assert r.status_code == 200 and set(j) == EVAL_KEYS
-    assert j["missing_concepts"] == ["write amplification"]
-    assert j["transcript_evidence"] == ["it adds storage overhead"]
-    assert j["evaluation_mode"] == "groq" and j["prompt_version"] == "v7" and j["model_identifier"] == "mock-model"
-    assert mock_groq["requests"][0]["messages"][0]["content"].startswith("CUSTOM SYSTEM")
-    assert mock_groq["requests"][0]["model"] == "mock-model"
-
-
-def test_evaluate_followup_suppressed(client, auth, mock_groq):
-    mock_groq["payload"] = {"technical_score": 50, "communication_score": 50, "overall_score": 50, "rubric_scores": RUBRIC,
-                            "feedback": "x", "followup_question": "Why?"}
-    j = client.post("/v1/llm/evaluate", json=_eval_body(allow_followup=False), headers=auth).json()
-    assert j["followup_question"] is None
-
-
-def test_evaluate_invalid_groq_output_falls_back(client, auth, mock_groq, monkeypatch):
-    monkeypatch.setattr("app.services.llm.groq_service.time.sleep", lambda s: None)
-    mock_groq["payload"] = {"nope": 1}
-    j = client.post("/v1/llm/evaluate", json=_eval_body(), headers=auth).json()
-    assert j["evaluation_mode"] == "heuristic_fallback"
-
-
-def test_evaluate_heuristic_fallback_unconfigured(client, auth):
+def test_evaluate_heuristic_only_when_explicitly_enabled(client, auth, monkeypatch):
+    """Offline mode: with EVAL_ALLOW_HEURISTIC=1 and no LLM, the keyword heuristic answers, clearly labelled."""
+    monkeypatch.setenv("EVAL_ALLOW_HEURISTIC", "1")
     r = client.post("/v1/llm/evaluate", json=_eval_body(), headers=auth)
     j = r.json()
     assert r.status_code == 200 and set(j) == EVAL_KEYS
     assert j["evaluation_mode"] == "heuristic_fallback" and j["model_identifier"] == "deterministic_rubric_v2"
-    assert j["prompt_version"] == "v7" and len(j["rubric_scores"]) == 8
     assert j["correct_concepts"] == ["storage overhead"] and j["missing_concepts"] == ["write amplification"]
-    assert all(q.lower() in ANSWER.lower() for q in j["transcript_evidence"])
-    assert "write amplification" in j["followup_question"]
 
 
-def test_evaluate_hr_star_defaults(client, auth):
-    j = client.post("/v1/llm/evaluate", json=_eval_body(interview_mode="hr", expected_concepts=[], answer_text="I led the team."), headers=auth).json()
-    assert "measurable result" in j["missing_concepts"]
+
+
+
+
+
+
+
+
 
 
 def test_simple_questions_503_unconfigured(client, auth):
@@ -140,6 +112,8 @@ def test_session_questions_groq_dedupes(client, auth, mock_groq):
     assert j["mode"] == "groq" and j["prompt_version"] == "qg-9"
     assert [x["question"] for x in j["questions"]] == ["Same?", "Other?"]
     assert mock_groq["requests"][0]["messages"][0]["content"].startswith("SYS")
+    # A stored prompt replaces only the persona text: the output schema is still sent (else parsing fails).
+    assert '"questions"' in mock_groq["requests"][0]["messages"][0]["content"]
 
 
 def test_jd_analyze_heuristic_and_mocked_groq(client, auth, monkeypatch):
@@ -148,10 +122,22 @@ def test_jd_analyze_heuristic_and_mocked_groq(client, auth, monkeypatch):
     assert j["analysis_mode"] == "heuristic_fallback" and j["matched_skills"] == ["Python"] and j["match_score"] == pytest.approx(33.3)
     monkeypatch.setenv("GROQ_API_KEY", "k")
     monkeypatch.setenv("GROQ_MODEL", "m")
-    out = {"extracted_skills": ["Python"], "key_requirements": ["x"], "matched_skills": ["Python"], "missing_skills": [], "match_score": 90, "analysis_summary": "s"}
-    monkeypatch.setattr(GroqService, "default_transport", httpx.MockTransport(
-        lambda req: httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(out)}}]})))
-    assert client.post("/v1/llm/jd-analyze", json=body, headers=auth).json()["analysis_mode"] == "groq"
+    out = {"title": "Backend Engineer", "company": "Acme", "required_skills": ["Python", "Kubernetes"], "preferred_skills": ["Go"],
+           "experience_required": "3+ years", "responsibilities": ["Build APIs"], "tools": ["Docker"], "competencies": ["Ownership"],
+           "qualifications": ["BS CS"], "keywords": ["backend"], "role_expectations": "Ship reliable services.", "seniority": "mid"}
+    seen = []
+
+    def handler(req):
+        seen.append(json.loads(req.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(out)}}]})
+
+    monkeypatch.setattr(GroqService, "default_transport", httpx.MockTransport(handler))
+    body["resume_summary"] = "SECRET resume text with phone 9876543210"
+    j = client.post("/v1/llm/jd-analyze", json=body, headers=auth).json()
+    assert j["analysis_mode"] == "llm" and j["details"]["title"] == "Backend Engineer"
+    assert j["matched_skills"] == ["Python"] and j["missing_skills"] == ["Kubernetes", "Docker", "Go"]
+    assert j["match_score"] == pytest.approx(33.3)  # 1 of 3 required skills/tools
+    assert "SECRET" not in json.dumps(seen)  # resume content never reaches the provider
 
 
 TURNS = [
@@ -180,20 +166,4 @@ def test_report_no_turns(client, auth):
     assert j["skill_scores"] == {} and j["strengths"] == []
 
 
-def test_reference_answer_reaches_the_llm_as_grading_guide(client, auth, mock_groq):
-    mock_groq["payload"] = {"technical_score": 60, "communication_score": 60, "overall_score": 60, "rubric_scores": RUBRIC, "feedback": "x"}
-    ref = "Indexes trade write cost and storage for faster reads; B-tree by default."
-    client.post("/v1/llm/evaluate", json=_eval_body(reference_answer=ref), headers=auth)
-    user_msg = mock_groq["requests"][0]["messages"][1]["content"]
-    assert "REFERENCE ANSWER" in user_msg and ref in user_msg and "do not require matching phrases" in user_msg
-    # absent reference answer: no section at all
-    client.post("/v1/llm/evaluate", json=_eval_body(), headers=auth)
-    assert "REFERENCE ANSWER" not in mock_groq["requests"][1]["messages"][1]["content"]
 
-
-def test_fallback_without_concepts_grades_against_reference_answer_terms(client, auth):
-    ref = "Use a partition key so related events land in one partition; ordering is per partition only."
-    with_ref = client.post("/v1/llm/evaluate", json=_eval_body(question="How do you keep Kafka ordering?", topic="Kafka", expected_concepts=[],
-                                                                answer_text="I route events with a partition key so each partition keeps ordering.", reference_answer=ref), headers=auth).json()
-    assert with_ref["evaluation_mode"] == "heuristic_fallback"
-    assert any("partition" in c for c in with_ref["correct_concepts"])

@@ -27,7 +27,8 @@ import { useMediaDevices } from "@/hooks/useMediaDevices";
 import { ApiError } from "@/lib/api/client";
 import { INTERVIEW_TYPE_LABELS, liveInterviewApi, type LiveCapabilities, type LiveMessage, type LiveSession } from "@/lib/api/liveInterview";
 import { AnswerCapture, browserCaptionsAvailable, type CaptureResult } from "@/lib/interview/capture";
-import { InterviewerVoice, type VoiceBackend } from "@/lib/interview/voice";
+import { InterviewerVoice, loadVoicePrefs, type VoiceBackend, type VoicePrefs } from "@/lib/interview/voice";
+import { VoiceSettings } from "@/components/interviews/VoiceSettings";
 import { cn, formatDuration } from "@/lib/utils";
 
 type Phase = "loading" | "lobby" | "joining" | "ai_speaking" | "listening" | "processing" | "retry" | "paused" | "ending" | "failed";
@@ -65,6 +66,7 @@ export default function VideoInterviewRoomPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [voiceBackend, setVoiceBackend] = useState<VoiceBackend | null>(null);
+  const [voicePrefs, setVoicePrefs] = useState<VoicePrefs>(() => loadVoicePrefs());
   const [typing, setTyping] = useState(false);
   const [typed, setTyped] = useState("");
   const [confirmEnd, setConfirmEnd] = useState(false);
@@ -546,9 +548,12 @@ export default function VideoInterviewRoomPage() {
                   </div>
                   <div className="rounded-lg border border-borderc bg-surface-inset px-3 py-2 text-xs">
                     <p className="text-content-muted">Interviewer voice</p>
-                    <p className="mt-0.5 font-medium text-content-primary">{caps?.tts === "server" ? "Server voice" : "Your browser's voice"}</p>
+                    <p className="mt-0.5 font-medium text-content-primary">
+                      {caps?.tts === "server" && voicePrefs.source === "server" ? "Studio voice (server)" : "Device voice · choose below"}
+                    </p>
                   </div>
                 </div>
+                <VoiceSettings voice={voice.current} prefs={voicePrefs} onChange={setVoicePrefs} serverAvailable={caps?.tts === "server"} />
                 {media.error && (
                   <p role="alert" className="rounded-lg border border-warning-line bg-warning-soft px-3 py-2 text-xs text-warning-ink">
                     {media.error}{" "}

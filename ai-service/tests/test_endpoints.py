@@ -172,7 +172,8 @@ def test_resume_pdf_and_errors(client, auth):
     w.write(buf)
     assert client.post("/v1/text/resume", files=_f(buf.getvalue(), "cv.pdf"), headers=auth).status_code == 422  # no text
     assert client.post("/v1/text/resume", files=_f(b"%PDF-garbage", "cv.pdf"), headers=auth).status_code == 422
-    assert client.post("/v1/text/resume", files=_f(b"x", "cv.docx"), headers=auth).status_code == 415
+    assert client.post("/v1/text/resume", files=_f(b"x", "cv.docx"), headers=auth).status_code == 422  # not a real .docx
+    assert client.post("/v1/text/resume", files=_f(b"x", "cv.rtf"), headers=auth).status_code == 415
 
 
 def test_skills_endpoint(client, auth):

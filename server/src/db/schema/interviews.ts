@@ -118,6 +118,12 @@ export const interviewTurns = pgTable(
     promptVersion: varchar("prompt_version", { length: 40 }).notNull().default("v2.0"),
     modelIdentifier: varchar("model_identifier", { length: 80 }).notNull().default(""),
     evaluationMode: varchar("evaluation_mode", { length: 40 }).notNull().default("pending"),
+    /** pending (not answered) | evaluated | failed (answer saved, judge unavailable: retry) | needs_answer (no transcript). */
+    evaluationStatus: varchar("evaluation_status", { length: 20 }).notNull().default("pending"),
+    evaluationError: text("evaluation_error").notNull().default(""),
+    /** Judge output: criteria with reasons, verdict, strengths, improvements, confidence, provider/model. */
+    evaluationDetails: jsonb("evaluation_details").$type<Record<string, unknown>>().notNull().default({}),
+    evaluatedAt: tsNullable("evaluated_at"),
     humanReviewScore: doublePrecision("human_review_score"),
     humanReviewerId: integer("human_reviewer_id").references(() => users.id, { onDelete: "set null" }),
     humanReviewComment: text("human_review_comment").notNull().default(""),

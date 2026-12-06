@@ -148,7 +148,7 @@ export class FakeAi implements AiClient {
   }
   async parseResume(file: Buffer, filename: string): Promise<ResumeParse> {
     const ext = filename.toLowerCase().split(".").pop();
-    if (!["pdf", "txt", "md"].includes(ext ?? "")) throw new HttpError(415, "Only .pdf, .txt or .md resumes are supported");
+    if (!["pdf", "docx", "txt", "md"].includes(ext ?? "")) throw new HttpError(415, "Only .pdf, .docx, .txt or .md resumes are supported");
     const text = file.toString("utf8");
     const skills = SKILLS.filter((s) => text.toLowerCase().includes(s.toLowerCase()));
     const project = text.split("\n").find((l) => /built|improved|implemented/i.test(l)) ?? "";
@@ -161,7 +161,25 @@ export class FakeAi implements AiClient {
       education: [],
       achievements: [],
       claims: project ? [{ claim_type: "project", title: project.slice(0, 40), claim_text: project, technologies: skills.slice(0, 3), quantified_impact: (project.match(/\d+%/) ?? [""])[0] }] : [],
+      profile: {
+        full_name: text.split("\n")[0]?.trim() ?? "",
+        email: (text.match(/[\w.+-]+@[\w.-]+\.\w+/) ?? [""])[0],
+        location: "",
+        education: "",
+        programming_languages: skills.filter((s) => ["Python", "TypeScript", "SQL"].includes(s)),
+        frameworks: [],
+        skills,
+        projects: project ? [project] : [],
+        extraction_mode: "heuristic",
+      },
     };
+  }
+  async documentText(file: Buffer, filename: string) {
+    const ext = filename.toLowerCase().split(".").pop();
+    if (!["pdf", "docx", "txt", "md"].includes(ext ?? "")) throw new HttpError(415, "Unsupported file type");
+    const text = file.toString("utf8").trim();
+    if (!text) throw new HttpError(422, "Document contains no text.");
+    return { text, characters: text.length };
   }
   async extractSkills(text: string) {
     return SKILLS.filter((s) => text.toLowerCase().includes(s.toLowerCase()));
@@ -177,6 +195,7 @@ export class FakeAi implements AiClient {
       missing_skills: extracted.filter((s) => !matched.includes(s)),
       match_score: extracted.length ? Math.round((matched.length / extracted.length) * 1000) / 10 : 0,
       analysis_summary: `Matched ${matched.length}/${extracted.length}`,
+      details: { title: "", company: "", required_skills: extracted, preferred_skills: [], responsibilities: [], tools: [], competencies: [], qualifications: [], keywords: extracted, experience_required: "", role_expectations: "", seniority: "", extraction_mode: "heuristic" },
     };
   }
   async simpleQuestions(): Promise<Json> {

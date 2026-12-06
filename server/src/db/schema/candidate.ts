@@ -34,6 +34,8 @@ export const candidateProfiles = pgTable("candidate_profiles", {
   readinessCompleted: boolean("readiness_completed").notNull().default(false),
   githubUrl: varchar("github_url", { length: 255 }).notNull().default(""),
   linkedinUrl: varchar("linkedin_url", { length: 255 }).notNull().default(""),
+  /** Structured details imported from a resume and confirmed by the candidate (phone, university, projects, ...). */
+  resumeDetails: jsonb("resume_details").$type<Record<string, unknown>>().notNull().default({}),
   updatedAt: updatedAt(),
 });
 
@@ -55,6 +57,8 @@ export const resumeDocuments = pgTable(
     parsedEducation: jsonb("parsed_education").$type<string[]>().notNull().default([]),
     parsedAchievements: jsonb("parsed_achievements").$type<string[]>().notNull().default([]),
     summary: text("summary").notNull().default(""),
+    /** Profile fields extracted from this resume (suggestions; applied only after the candidate confirms). */
+    parsedProfile: jsonb("parsed_profile").$type<Record<string, unknown>>().notNull().default({}),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: createdAt(),
   },
@@ -101,6 +105,10 @@ export const jobDescriptions = pgTable(
     matchScore: doublePrecision("match_score"),
     analysisSummary: text("analysis_summary").notNull().default(""),
     analysisMode: varchar("analysis_mode", { length: 40 }).notNull().default("pending"),
+    /** Structured extraction: required/preferred skills, responsibilities, tools, competencies, experience, ... */
+    parsedDetails: jsonb("parsed_details").$type<Record<string, unknown>>().notNull().default({}),
+    sourceType: varchar("source_type", { length: 20 }).notNull().default("text"),
+    sourceFilename: varchar("source_filename", { length: 255 }).notNull().default(""),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

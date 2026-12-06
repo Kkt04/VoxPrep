@@ -31,7 +31,12 @@ import {
 } from "../services/assessment.js";
 import { buildCandidateDashboard } from "../services/dashboard.js";
 
-const ALLOWED_RESUME_EXT = new Set([".pdf", ".txt", ".md"]);
+const ALLOWED_RESUME_EXT = new Set([".pdf", ".docx", ".txt", ".md"]);
+const ALLOWED_JD_EXT = new Set([".pdf", ".docx", ".txt", ".md"]);
+const JD_PLACEHOLDER_TITLE = "Untitled role";
+/** Keys the candidate may store from a resume import; anything else is dropped. */
+const RESUME_DETAIL_LIST_KEYS = ["programming_languages", "frameworks", "spoken_languages", "experience", "internships", "projects", "certifications", "achievements", "interests"] as const;
+const RESUME_DETAIL_STR_KEYS = ["phone", "university", "full_name"] as const;
 const EXPERIENCE_LEVELS = ["entry", "intermediate", "senior", "staff"];
 const TASK_STATUSES = ["pending", "completed", "skipped", "needs_practice"];
 const QB_DIFFICULTIES = ["easy", "intermediate", "hard"];
@@ -74,6 +79,8 @@ const ProfileIn = z.object({
   goals: z.string().max(2000).default(""),
   github_url: z.string().max(255).default(""),
   linkedin_url: z.string().max(255).default(""),
+  /** Optional: structured details confirmed from a resume import. Omit to keep the stored value. */
+  resume_details: z.record(z.string(), z.unknown()).optional(),
 });
 const AssessmentProgressIn = z.object({
   current_step: z.number().int().min(1).max(5).default(1),
@@ -93,10 +100,30 @@ const ClaimPatchIn = z.object({
   verified_explained: z.boolean().nullish(),
 });
 const JDIn = z.object({
-  title: z.string().min(2).max(180),
+  /** Optional: taken from the extracted JD when omitted. */
+  title: z.string().max(180).default(""),
   company: z.string().max(140).default(""),
   raw_text: z.string().min(30).max(40000),
 });
+const JDPatchIn = z.object({
+  title: z.string().min(2).max(180).optional(),
+  company: z.string().max(140).optional(),
+  raw_text: z.string().min(30).max(40000).optional(),
+});
+
+/** Keep only known resume-detail keys with bounded strings/lists. */
+function sanitizeResumeDetails(raw: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of RESUME_DETAIL_LIST_KEYS) {
+    if (Array.isArray(raw[k])) out[k] = cleanList(raw[k] as unknown[], 25).map((x) => cut(x, 300));
+  }
+  for (const k of RESUME_DETAIL_STR_KEYS) {
+    if (typeof raw[k] === "string") out[k] = cut((raw[k] as string).trim(), 200);
+  }
+  const gy = Number(raw.graduation_year);
+  if (Number.isInteger(gy) && gy >= 1980 && gy <= 2045) out.graduation_year = gy;
+  return out;
+}
 const QuestionCreateIn = z.object({
   topic: z.string().min(2).max(120),
   difficulty: z.string().default("intermediate"),
@@ -145,6 +172,7 @@ function profileDict(user: AuthUser, p: Profile | undefined) {
     readiness_completed: p ? p.readinessCompleted : false,
     github_url: p ? p.githubUrl : "",
     linkedin_url: p ? p.linkedinUrl : "",
+    resume_details: p ? p.resumeDetails : {},
     updated_at: p ? iso(p.updatedAt) : null,
   };
 }
@@ -235,6 +263,7 @@ function resumeDict(r: ResumeRow, claims: ClaimRow[]) {
     parsed_achievements: r.parsedAchievements,
     claims: claims.map(claimDict),
     summary: r.summary,
+    parsed_profile: r.parsedProfile ?? {},
     extracted_text: r.extractedText,
     is_active: r.isActive,
     created_at: iso(r.createdAt),
@@ -254,6 +283,9 @@ function jdDict(j: JdRow) {
     match_score: j.matchScore,
     analysis_summary: j.analysisSummary,
     analysis_mode: j.analysisMode,
+    parsed_details: j.parsedDetails ?? {},
+    source_type: j.sourceType,
+    source_filename: j.sourceFilename,
     created_at: iso(j.createdAt),
   };
 }
@@ -291,10 +323,16 @@ async function runJdAnalysis(user: AuthUser, jd: JdRow): Promise<JdRow> {
     .where(eq(resumeDocuments.userId, user.id))
     .orderBy(desc(resumeDocuments.isActive), desc(resumeDocuments.createdAt), desc(resumeDocuments.id))
     .limit(1);
-  const resumeSkills = [...new Set([...(profile?.skills ?? []), ...(resume?.parsedSkills ?? [])])];
-  const resumeSummary = resume ? resume.extractedText.slice(0, 3000) : `Skills: ${resumeSkills.join(", ")}`;
+  const details = (profile?.resumeDetails ?? {}) as Record<string, unknown>;
+  const extra = [...((details.programming_languages as string[]) ?? []), ...((details.frameworks as string[]) ?? [])];
+  const resumeSkills = [...new Set([...(profile?.skills ?? []), ...(resume?.parsedSkills ?? []), ...extra])];
 
-  const a = await ai().analyzeJd(jd.rawText, resumeSkills, resumeSummary);
+  // Only the JD text and the candidate's skill names are sent; matching happens in the AI service code, so no resume
+  // text reaches the LLM provider.
+  const a = await ai().analyzeJd(jd.rawText, resumeSkills, "");
+  const d = (a.details ?? {}) as Record<string, unknown>;
+  const title = jd.title === JD_PLACEHOLDER_TITLE && typeof d.title === "string" && d.title.trim().length >= 2 ? cut(d.title.trim(), 180) : jd.title;
+  const company = !jd.company && typeof d.company === "string" ? cut(d.company.trim(), 140) : jd.company;
   const updated = await db().transaction(async (tx) => {
     const [row] = await tx
       .update(jobDescriptions)
@@ -306,6 +344,9 @@ async function runJdAnalysis(user: AuthUser, jd: JdRow): Promise<JdRow> {
         matchScore: a.match_score ?? null,
         analysisSummary: a.analysis_summary ?? "",
         analysisMode: cut(String(a.analysis_mode ?? "heuristic_fallback"), 40),
+        parsedDetails: d,
+        title,
+        company,
       })
       .where(eq(jobDescriptions.id, jd.id))
       .returning();
@@ -375,6 +416,7 @@ export function workspaceRouter() {
         goals: body.goals.trim(),
         githubUrl: body.github_url.trim(),
         linkedinUrl: body.linkedin_url.trim(),
+        ...(body.resume_details ? { resumeDetails: sanitizeResumeDetails(body.resume_details) } : {}),
       };
       const [p] = await db()
         .insert(candidateProfiles)
@@ -609,7 +651,7 @@ export function workspaceRouter() {
       const original = file.originalname || "resume.txt";
       const ext = extname(original).toLowerCase();
       if (!ALLOWED_RESUME_EXT.has(ext)) {
-        throw new HttpError(415, `Unsupported resume file type '${ext}'. Allowed: .pdf, .txt, .md`);
+        throw new HttpError(415, `Unsupported resume file type '${ext}'. Allowed: .pdf, .docx, .txt, .md`);
       }
       checkSize(file.buffer);
 
@@ -638,6 +680,7 @@ export function workspaceRouter() {
               parsedEducation: parsed.education ?? [],
               parsedAchievements: parsed.achievements ?? [],
               summary: parsed.summary ?? "",
+              parsedProfile: (parsed.profile ?? {}) as Record<string, unknown>,
               isActive: true,
             })
             .returning();
@@ -755,9 +798,60 @@ export function workspaceRouter() {
       const body = parse(JDIn, req.body ?? {});
       const [jd] = await db()
         .insert(jobDescriptions)
-        .values({ userId: user.id, title: body.title.trim(), company: body.company.trim(), rawText: body.raw_text.trim() })
+        .values({ userId: user.id, title: body.title.trim().length >= 2 ? body.title.trim() : JD_PLACEHOLDER_TITLE, company: body.company.trim(), rawText: body.raw_text.trim() })
         .returning();
       res.status(201).json(jdDict(await runJdAnalysis(user, jd)));
+    })
+  );
+
+  // Upload a JD file (.pdf/.docx/.txt/.md). The file itself is not stored: only its extracted text (and name).
+  r.post(
+    "/job-descriptions/upload",
+    upload().single("file"),
+    ah(async (req, res) => {
+      const user = me(req);
+      const file = req.file;
+      if (!file) throw new HttpError(422, [{ loc: ["body", "file"], msg: "Field required", type: "missing" }]);
+      const original = file.originalname || "job-description.txt";
+      const ext = extname(original).toLowerCase();
+      if (!ALLOWED_JD_EXT.has(ext)) throw new HttpError(415, `Unsupported file type '${ext}'. Allowed: .pdf, .docx, .txt, .md`);
+      checkSize(file.buffer);
+      const { text } = await ai().documentText(file.buffer, original);
+      if (text.trim().length < 30) throw new HttpError(422, "The document has too little text to be a job description (min 30 characters).");
+      const title = String(req.body?.title ?? "").trim();
+      const [jd] = await db()
+        .insert(jobDescriptions)
+        .values({
+          userId: user.id,
+          title: title.length >= 2 ? cut(title, 180) : JD_PLACEHOLDER_TITLE,
+          company: cut(String(req.body?.company ?? "").trim(), 140),
+          rawText: cut(text.trim(), 40000),
+          sourceType: "file",
+          sourceFilename: safeName(original),
+        })
+        .returning();
+      logger.info({ event: "jd_uploaded", jdId: jd.id, chars: text.length }, "Job description uploaded");
+      res.status(201).json(jdDict(await runJdAnalysis(user, jd)));
+    })
+  );
+
+  r.patch(
+    "/job-descriptions/:jdId",
+    ah(async (req, res) => {
+      const user = me(req);
+      const jd = await ownedJd(intParam(req.params.jdId, "jd_id"), user.id);
+      const body = parse(JDPatchIn, req.body ?? {});
+      const set: Partial<typeof jobDescriptions.$inferInsert> = {};
+      if (body.title !== undefined) set.title = body.title.trim();
+      if (body.company !== undefined) set.company = body.company.trim();
+      const textChanged = body.raw_text !== undefined && body.raw_text.trim() !== jd.rawText;
+      if (textChanged) set.rawText = body.raw_text!.trim();
+      let row = jd;
+      if (Object.keys(set).length) {
+        [row] = await db().update(jobDescriptions).set(set).where(eq(jobDescriptions.id, jd.id)).returning();
+        await audit(user.id, "jd_updated", `jd:${jd.id}`, row.title);
+      }
+      res.json(jdDict(textChanged ? await runJdAnalysis(user, row) : row));
     })
   );
 

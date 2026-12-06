@@ -5,6 +5,11 @@ os.environ["AI_SERVICE_SKIP_DOTENV"] = "1"
 os.environ["AI_SERVICE_TOKEN"] = "test-service-token"
 os.environ["GROQ_API_KEY"] = ""
 os.environ["GROQ_MODEL"] = ""
+for _k in ("EVAL_PROVIDER", "EVAL_MODEL", "EVAL_API_KEY", "EVAL_BASE_URL", "EVAL_FALLBACK_PROVIDER", "EVAL_FALLBACK_MODEL",
+           "EVAL_FALLBACK_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY"):
+    os.environ[_k] = ""
+os.environ["EVAL_ALLOW_HEURISTIC"] = "0"
+os.environ["EVAL_MAX_WAIT_S"] = "0"
 os.environ["ALLOW_MOCK_ASR"] = "1"
 os.environ.setdefault("MAX_UPLOAD_MB", "25")
 

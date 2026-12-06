@@ -19,6 +19,7 @@ import {
   type LiveSession,
 } from "@/lib/api/liveInterview";
 import { cn, formatDateTime } from "@/lib/utils";
+import { JobDescriptionPicker } from "@/components/interviews/JobDescriptionPicker";
 
 const TYPES: Array<{ id: InterviewType; hint: string }> = [
   { id: "mixed", hint: "A bit of everything" },
@@ -154,6 +155,7 @@ export default function VideoInterviewSetupPage() {
   const [level, setLevel] = useState<LiveDifficulty>("intermediate");
   const [duration, setDuration] = useState(10);
   const [resumeId, setResumeId] = useState<number | null>(null);
+  const [jdId, setJdId] = useState<number | null>(null);
   const [focus, setFocus] = useState<string[]>([]);
   const [interests, setInterests] = useState<string[]>([]);
   const [recordAudio, setRecordAudio] = useState(false);
@@ -233,6 +235,7 @@ export default function VideoInterviewSetupPage() {
         difficulty: level,
         duration_minutes: duration,
         resume_id: resumeId,
+        job_description_id: jdId,
         focus_skills: focus,
         areas_of_interest: interests,
         record_audio: recordAudio,
@@ -328,6 +331,8 @@ export default function VideoInterviewSetupPage() {
                     )}
                   </div>
                 </div>
+
+                <JobDescriptionPicker id="live-jd" value={jdId} onChange={setJdId} />
 
                 <fieldset>
                   <legend className="mb-1.5 text-xs font-semibold text-content-primary">Interview type</legend>

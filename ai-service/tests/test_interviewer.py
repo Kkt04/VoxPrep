@@ -308,14 +308,16 @@ def test_groq_whisper_transcribes(client, auth, monkeypatch):
     def h(req):
         seen["url"] = str(req.url)
         seen["body"] = req.content
-        return httpx.Response(200, json={"text": " I used BM25 for retrieval. "})
+        return httpx.Response(200, json={"text": " I used BM25 for retrieval. ", "language": "en",
+                                         "segments": [{"start": 0.0, "end": 1.84, "text": " I used BM25 for retrieval."}]})
 
     monkeypatch.setattr(GroqService, "default_transport", httpx.MockTransport(h))
     r = client.post("/v1/asr/transcribe", headers=auth, files={"file": ("a.wav", make_wav(), "audio/wav")},
                     data={"provider": "groq_whisper", "config": "{}"})
     assert r.status_code == 200, r.text
     assert r.json()["text"] == "I used BM25 for retrieval." and r.json()["provider"] == "groq_whisper"
-    assert seen["url"].endswith("/audio/transcriptions") and b"whisper-test" in seen["body"]
+    assert seen["url"].endswith("/audio/transcriptions") and b"whisper-test" in seen["body"] and b"verbose_json" in seen["body"]
+    assert r.json()["segments"] == [{"start": 0.0, "end": 1.84, "text": "I used BM25 for retrieval."}] and r.json()["language"] == "en"
     assert client.get("/v1/health", headers=auth).json()["asr_providers"]["groq_whisper"] is True
 
 

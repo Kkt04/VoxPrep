@@ -14,6 +14,7 @@ import {
   candidateProfiles,
   interviewSessions,
   interviewTurns,
+  jobDescriptions,
   liveInterviewMessages,
   liveInterviewSessions,
   readinessProfiles,
@@ -25,6 +26,8 @@ import { HttpError, iso, round } from "../lib/http.js";
 import { discardFile } from "../lib/storage.js";
 import { ai, type InterviewerCandidate } from "./aiClient.js";
 import { storedAudio } from "./interviewService.js";
+import { redactContacts } from "../lib/redact.js";
+
 
 export type LiveSession = typeof liveInterviewSessions.$inferSelect;
 export type LiveMessage = typeof liveInterviewMessages.$inferSelect;
@@ -113,7 +116,7 @@ const uniq = (xs: Array<string | null | undefined>, max = 30) =>
 export async function buildCandidateContext(
   user: AuthUser,
   resumeId: number | null | undefined,
-  extra: { targetRole: string; focusSkills: string[]; interests: string[] }
+  extra: { targetRole: string; focusSkills: string[]; interests: string[]; jobDescriptionId?: number | null }
 ): Promise<{ candidate: InterviewerCandidate; summary: Record<string, unknown>; resumeId: number | null }> {
   const d = db();
   const [profile] = await d.select().from(candidateProfiles).where(eq(candidateProfiles.userId, user.id)).limit(1);
@@ -162,6 +165,26 @@ export async function buildCandidateContext(
     .where(and(eq(interviewSessions.userId, user.id), eq(interviewSessions.status, "completed")));
 
   const skills = uniq([...(resume?.parsedSkills ?? []), ...(profile?.skills ?? [])], 25);
+
+  let job: Record<string, unknown> | undefined;
+  let jdRow: typeof jobDescriptions.$inferSelect | undefined;
+  if (extra.jobDescriptionId != null) {
+    [jdRow] = await d.select().from(jobDescriptions).where(eq(jobDescriptions.id, extra.jobDescriptionId)).limit(1);
+    if (!jdRow || jdRow.userId !== user.id) throw new HttpError(404, "Job description not found");
+    const det = (jdRow.parsedDetails ?? {}) as Record<string, unknown>;
+    const list = (k: string) => (Array.isArray(det[k]) ? (det[k] as unknown[]).map(String).slice(0, 12) : []);
+    job = {
+      title: jdRow.title,
+      company: jdRow.company,
+      required_skills: list("required_skills").length ? list("required_skills") : jdRow.extractedSkills.slice(0, 12),
+      preferred_skills: list("preferred_skills"),
+      responsibilities: list("responsibilities").length ? list("responsibilities") : jdRow.keyRequirements.slice(0, 8),
+      competencies: list("competencies"),
+      tools: list("tools"),
+      experience_required: String(det.experience_required ?? ""),
+      missing_skills: jdRow.missingSkills.slice(0, 8),
+    };
+  }
   const candidate: InterviewerCandidate = {
     name: user.name,
     target_role: extra.targetRole || profile?.targetRole || "Software Engineer",
@@ -178,9 +201,11 @@ export async function buildCandidateContext(
     focus_skills: uniq(extra.focusSkills, 10),
     claims: claims.map((c) => ({ claim_type: c.claimType, title: c.title, claim_text: c.claimText, technologies: c.technologies })),
     resume_summary: resume?.summary ?? "",
-    resume_text: (resume?.extractedText ?? "").slice(0, 12_000),
+    // The interviewer needs the resume body, not the candidate's contact details.
+    resume_text: redactContacts(resume?.extractedText ?? "").slice(0, 12_000),
     weak_topics: weakTopics,
     previous_avg_score: prevAvg !== null && prevAvg !== undefined ? round(Number(prevAvg), 1) : null,
+    ...(job ? { job } : {}),
   };
   const summary = {
     resume_filename: resume?.filename ?? null,
@@ -191,6 +216,9 @@ export async function buildCandidateContext(
     has_goals: !!candidate.goals,
     weak_topics: weakTopics,
     previous_avg_score: candidate.previous_avg_score,
+    job_description_id: jdRow?.id ?? null,
+    job_title: jdRow ? `${jdRow.title}${jdRow.company ? ` at ${jdRow.company}` : ""}` : null,
+    job_gaps: jdRow ? jdRow.missingSkills.slice(0, 8) : [],
   };
   return { candidate, summary, resumeId: resume?.id ?? null };
 }

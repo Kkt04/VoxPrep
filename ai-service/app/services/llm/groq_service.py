@@ -114,7 +114,12 @@ class GroqService:
                     r = client.post(f"{s.groq_base_url.rstrip('/')}/chat/completions", json=payload, headers=headers)
                     if r.status_code == 429 or r.status_code >= 500:
                         last = f"HTTP {r.status_code}"
-                        time.sleep(min(2 ** attempt * 0.1, 2))
+                        # Free tiers rate-limit per minute: honour retry-after (bounded by EVAL_MAX_WAIT_S).
+                        try:
+                            hint = float(r.headers.get("retry-after", "0"))
+                        except ValueError:
+                            hint = 0.0
+                        time.sleep(min(max(hint, 2 ** attempt * 0.1), get_settings().eval_max_wait_s))
                         continue
                     if r.status_code >= 400:
                         raise LLMUnavailable(f"Groq rejected the request (HTTP {r.status_code}). Check GROQ_MODEL / key.")
@@ -148,12 +153,14 @@ class GroqService:
         language: str,
         system_override: str | None = None,
     ) -> QuestionSet:
-        system = system_override or (
+        # A stored prompt version replaces the persona text only; the output schema is always appended so a
+        # custom prompt can't break structured parsing.
+        schema = 'Schema: {"questions":[{"question":str,"topic":str,"difficulty":str,"grounded_in":str,"interview_mode":str,"expected_concepts":[str]}]}'
+        system = (system_override.strip() + " " if system_override else (
             "You are an expert technical interview panelist. Generate non-duplicate questions strictly matching "
             "each requested interview_mode and grounded in provided resume claims or JD requirements. Never invent "
             "resume experience. Include expected_concepts for evidence-based grading. "
-            'Schema: {"questions":[{"question":str,"topic":str,"difficulty":str,"grounded_in":str,"interview_mode":str,"expected_concepts":[str]}]}'
-        )
+            )) + schema
         user = (
             f"PERSONA: {persona} | LANGUAGE: {language} | DIFFICULTY: {difficulty}\n"
             f"MODE BREAKDOWN: {modes_spec}\n"
@@ -183,10 +190,9 @@ class GroqService:
         system_override: str | None = None,
         reference_answer: str = "",
     ) -> AnswerEvaluationOut:
-        system = system_override or (
-            "You are an evidence-based interview evaluator. Grade strictly from the candidate's actual answer. "
-            "Quote verbatim phrases in transcript_evidence. Never mark a concept missing if it appears in the answer. "
-            "Keep technical_score (content) independent from communication_score (delivery). "
+        # Legacy evaluator (the judge in app/services/evaluation/judge.py is the live path). The schema is always
+        # appended to a stored prompt so a custom prompt can't break structured parsing.
+        schema = (
             'Schema: {"technical_score":float,"communication_score":float,"overall_score":float,'
             '"rubric_scores":{"technical_correctness":float,"relevance":float,"completeness":float,'
             '"conceptual_understanding":float,"logical_reasoning":float,"problem_solving":float,'
@@ -195,6 +201,11 @@ class GroqService:
             '"explanation_gap":str,"transcript_evidence":[str],"suggested_answer":str,'
             '"feedback":str,"followup_question":str|null}'
         )
+        system = (system_override.strip() + " " if system_override else (
+            "You are an evidence-based interview evaluator. Grade strictly from the candidate's actual answer. "
+            "Quote verbatim phrases in transcript_evidence. Never mark a concept missing if it appears in the answer. "
+            "Keep technical_score (content) independent from communication_score (delivery). "
+        )) + schema
         user = (
             f"MODE: {interview_mode} | TOPIC: {topic}\n"
             f"QUESTION: {question}\n"
@@ -218,10 +229,10 @@ class GroqService:
         turns_summary: str,
         system_override: str | None = None,
     ) -> InterviewReportOut:
-        system = system_override or (
+        schema = 'Schema: {"report_summary":str,"strengths":[str],"improvements":[str],"recommended_topics":[str]}'
+        system = (system_override.strip() + " " if system_override else (
             "You are an interview evaluation panel lead. Summarize actual turn scores and evidence into an executive report. "
             "Do not fabricate skills or results not present in the turns. "
-            'Schema: {"report_summary":str,"strengths":[str],"improvements":[str],"recommended_topics":[str]}'
-        )
+        )) + schema
         user = f"SESSION: {title} ({target_role})\n\nTURNS:\n{turns_summary}"
         return self.chat_json(system, user, InterviewReportOut)

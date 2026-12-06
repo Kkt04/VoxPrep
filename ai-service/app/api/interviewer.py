@@ -36,6 +36,8 @@ class CandidateIn(BaseModel):
     resume_text: str = Field(default="", max_length=60_000)
     weak_topics: list[str] = []
     previous_avg_score: float | None = None
+    # Optional target job (structured JD fields + skills the candidate's resume/profile does not show).
+    job: dict = {}
 
 
 class ConfigIn(BaseModel):

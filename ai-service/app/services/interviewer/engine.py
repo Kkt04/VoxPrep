@@ -108,6 +108,10 @@ def _corpus(c: dict) -> str:
     for cl in c.get("claims") or []:
         parts += [str(cl.get("title", "")), str(cl.get("claim_text", "")), " ".join(cl.get("technologies") or [])]
     parts.append(c.get("resume_text", "")[:8000])
+    job = c.get("job") or {}
+    parts += [str(job.get("title", "")), str(job.get("company", ""))]
+    for k in ("required_skills", "preferred_skills", "responsibilities", "competencies", "tools", "missing_skills"):
+        parts += [str(x) for x in (job.get(k) or [])]
     return "\n".join(p for p in parts if p)
 
 
@@ -205,8 +209,15 @@ def heuristic_plan(c: dict, cfg: dict, bank: list[dict] | None = None) -> list[d
 
     # Technical topics: selected focus skills first, then weak topics from previous interviews, then resume skills.
     skill_order: list[tuple[str, str, str]] = []
+    job = c.get("job") or {}
+    job_label = job.get("title") or "the target job"
     for s in c.get("focus_skills") or []:
         skill_order.append((str(s), f"Focus skill you selected: {s}", "focus"))
+    # Target job: skills it requires that the resume/profile does not show come first (gap probing), then the rest.
+    for s in (job.get("missing_skills") or [])[:4]:
+        skill_order.append((str(s), f"Required for {job_label}; not shown on your resume: {s}", "jd"))
+    for s in [*(job.get("required_skills") or []), *(job.get("tools") or [])][:6]:
+        skill_order.append((str(s), f"Required for {job_label}: {s}", "jd"))
     for s in c.get("weak_topics") or []:
         skill_order.append((str(s), f"Weaker area in your previous interviews: {s}", "history"))
     for s in c.get("interests") or []:
@@ -319,6 +330,9 @@ def _llm_plan(c: dict, cfg: dict, n: int) -> list[dict]:
         "'grounded_in'. Set 'source' to one of: resume, profile, focus, history, role, competency. "
         "Only say things like 'I noticed you built X' when X is literally in the context. Never invent projects, "
         "employers, metrics or skills. Use 'role' or 'competency' source for general questions. "
+        "If a TARGET JOB is given, cover its required skills and responsibilities: probe skills listed as GAPS "
+        "(required by the job, not on the resume) without assuming the candidate has them, and use source 'jd' with "
+        "the requirement copied into 'grounded_in'. "
         "kind is one of: intro, project, experience, technical, behavioral, hr. "
         'Schema: {"topics":[{"title":str,"kind":str,"grounded_in":str,"source":str,"opening_question":str,"expected_concepts":[str]}]}'
     )
@@ -336,6 +350,17 @@ def _llm_plan(c: dict, cfg: dict, n: int) -> list[dict]:
         f"Education: {c.get('education', '')} {' | '.join(str(p) for p in (c.get('education_items') or [])[:3])}\n"
         f"Goals: {c.get('goals', '')}\nClaims:\n{claims}\n\nResume summary: {c.get('resume_summary', '')[:1500]}"
     )
+    job = c.get("job") or {}
+    if job:
+        user += (
+            f"\n\nTARGET JOB: {job.get('title', '')}{(' at ' + job['company']) if job.get('company') else ''}\n"
+            f"Required skills: {', '.join(job.get('required_skills') or [])}\n"
+            f"Preferred skills: {', '.join(job.get('preferred_skills') or [])}\n"
+            f"Responsibilities: {' | '.join((job.get('responsibilities') or [])[:6])}\n"
+            f"Competencies: {', '.join(job.get('competencies') or [])}\n"
+            f"Experience required: {job.get('experience_required', '')}\n"
+            f"GAPS (required by the job, not on the resume): {', '.join(job.get('missing_skills') or []) or 'none'}"
+        )
     res = GroqService(timeout=20.0, max_retries=2).chat_json(system, user, _LlmPlan)
     corpus = _corpus(c)
     fu = 2 if LEVELS.get(cfg.get("difficulty", "intermediate"), 2) >= 2 else 1
@@ -344,8 +369,8 @@ def _llm_plan(c: dict, cfg: dict, n: int) -> list[dict]:
         q = G.norm_ws(t.opening_question)
         if not q or len(q) > 400:
             continue
-        source = t.source if t.source in {"resume", "profile", "focus", "history", "role", "competency"} else "role"
-        if source in {"resume", "profile", "focus", "history"} and not G.grounded_in_context(t.grounded_in, corpus):
+        source = t.source if t.source in {"resume", "profile", "focus", "history", "role", "competency", "jd"} else "role"
+        if source in {"resume", "profile", "focus", "history", "jd"} and not G.grounded_in_context(t.grounded_in, corpus):
             source = "role"  # claimed grounding that isn't in the context
         if source in {"role", "competency"} and G.CLAIMS_BACKGROUND.search(q):
             continue  # asserts a background fact it cannot back up

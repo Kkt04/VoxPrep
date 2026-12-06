@@ -29,6 +29,20 @@
       "when": 1796375676215,
       "tag": "0003_audit_log_structured_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796541724184,
+      "tag": "0004_answer_evaluation_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796542386456,
+      "tag": "0005_resume_profile_jd_details",
+      "breakpoints": true
     }
   ]
 }
