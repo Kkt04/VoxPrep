@@ -1,10 +1,10 @@
 # VoxPrep AI
 
-**AI mock interviews, real-time AI video interviews, speech intelligence, and ASR evaluation in one platform.**
+**AI mock interviews, real-time AI video interviews, and evidence-backed feedback in one platform.**
 
-VoxPrep AI lets candidates practice technical, behavioral, resume-grounded, and system-design interviews out loud and receive evidence-backed feedback. Spoken answers are transcribed, evaluated on an 8-dimension rubric with verbatim transcript quotes, and scored separately from speech delivery (pace, pauses, filler words, audio quality).
+VoxPrep AI lets candidates practice technical, behavioral, resume-grounded, and system-design interviews out loud and receive evidence-backed feedback. Spoken answers are transcribed, scored by an LLM judge against a weighted rubric with verbatim transcript quotes, and scored separately from speech delivery (pace, pauses, filler words, audio quality).
 
-> **Guiding rule: honest numbers, or no numbers.** Feedback quotes are verified against the candidate's transcript, self-assessed confidence is kept separate from measured skill, and transcription accuracy (WER/CER) is computed only against human-verified references.
+> **Guiding rule: honest numbers, or no numbers.** Feedback quotes are verified against the candidate's transcript, self-assessed confidence is kept separate from measured skill, and an answer that could not be evaluated is saved as *failed* (with a retry action), never given a default score.
 
 ---
 
@@ -30,12 +30,14 @@ VoxPrep AI lets candidates practice technical, behavioral, resume-grounded, and 
 ### Main Features
 
 - **Readiness Assessment**: 5-minute multi-step wizard capturing role, experience, self-rated confidence, and an objective technical diagnostic (flags calibration gaps).
-- **Resume & Job Description Grounding**: Upload PDF/TXT/MD resumes, extract skills, projects, experience, and verifiable claims, and compare against pasted job descriptions.
+- **Resume Parsing**: Upload PDF/DOCX/TXT/MD resumes; skills, projects, experience, and verifiable claims are extracted, and profile suggestions are shown in a review-before-apply dialog. Contact details are detected locally and redacted before any LLM call.
+- **Job Descriptions**: Upload (PDF/DOCX/TXT) or paste a JD, get structured extraction you can edit, replace, or remove, and see deterministic skill matching against your resume (no resume text is sent to the LLM provider). Pick a JD in mock or video interview setup and the interviewer probes the gaps.
 - **AI Video Interview ("Ava")**: Turn-by-turn spoken interview with device checks, VAD turn-end detection, adaptive follow-ups, pause/resume/recovery, optional consented answer-audio retention, and end-of-interview report.
-- **Custom Mock Interviews**: Combine up to 8 modes (`technical`, `project_deep_dive`, `dsa`, `system_design`, `hr`, `resume_based`, `stress`, `rapid_fire`) with voice or typed answers.
-- **Replay Studio & Evidence-Based Rubric**: WaveSurfer.js waveform playback, click-to-seek transcript, filler/pause markers, timestamped notes, bookmarks, and 8-dimension rubric feedback.
+- **Interviewer Voice Settings**: Choose accent (Indian / American / British English), device voice, and speed, with a preview; saved per browser and used for every utterance.
+- **Custom Mock Interviews**: Combine up to 8 modes (`technical`, `project_deep_dive`, `dsa`, `system_design`, `hr`, `resume_based`, `stress`, `rapid_fire`) with voice or typed answers. The interview list shows each answer's status: Evaluated, Pending, Evaluating, Failed, or Needs answer.
+- **LLM-as-a-Judge Scoring**: Weighted rubric (technical: 35/20/20/15/10, plus a behavioral variant), final scores computed in code rather than by the model, verdict caps, strict JSON schema validated with Zod on the server, and a provider abstraction (Groq, Gemini, OpenRouter, OpenAI, or any OpenAI-compatible endpoint) with optional fallback. Empty answers are rejected; session scores count evaluated turns only (follow-ups weigh 0.5).
+- **Replay Studio**: WaveSurfer.js waveform playback, click-to-seek transcript (Groq Whisper segment timestamps), filler/pause markers, timestamped notes, and bookmarks.
 - **Practice Question Bank & Preparation Plans**: Admin-curated questions with conceptual grading (expected concepts revealed only after first attempt) and 3–14 day adaptive study plans.
-- **Speech & ASR Benchmarking (ML Lab)**: Dataset management, faster-whisper/Vosk benchmarking, paired-bootstrap regression detection, and prompt version registry.
 
 ### User Roles
 
@@ -52,7 +54,7 @@ VoxPrep AI lets candidates practice technical, behavioral, resume-grounded, and 
 | **Frontend** | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Recharts, WaveSurfer.js, Lucide |
 | **Main Backend** | Node.js 22+, TypeScript, Express 5, Zod 4, Multer, JWT (`jsonwebtoken`), **Pino** structured logging, **Vercel Blob** (`@vercel/blob`) |
 | **Database & ORM** | PostgreSQL 17, **Drizzle ORM**, **Drizzle Kit** (`drizzle-kit`), `pg` connection pool |
-| **AI & Speech Service** | Python 3.12, FastAPI, Uvicorn, Pydantic, librosa, NumPy, SoundFile, JiWER, pypdf, optional Groq LLM/Whisper/TTS |
+| **AI & Speech Service** | Python 3.12, FastAPI, Uvicorn, Pydantic, librosa, NumPy, SoundFile, JiWER, pypdf, OpenAI-compatible LLM providers (Groq, Gemini, OpenRouter, OpenAI), optional Groq Whisper/TTS, optional faster-whisper / Vosk / WebRTC VAD |
 | **Testing** | Vitest + Supertest (real PostgreSQL via `embedded-postgres`), pytest |
 
 ---
@@ -65,7 +67,8 @@ flowchart LR
   API -- "Drizzle ORM (SQL)" --> PG[("PostgreSQL 17")]
   API -- "Private Object Storage" --> Blob["Vercel Blob / Local STORAGE_DIR"]
   API -- "HTTP + X-Service-Token + X-Request-Id" --> AI["FastAPI AI Service<br/>(ai-service/, stateless)"]
-  AI -- "Optional" --> Groq["Groq API (LLM / Whisper / TTS)"]
+  AI -- "LLM judge + interviewer" --> LLM["LLM provider<br/>(Groq / Gemini / OpenRouter / OpenAI)"]
+  AI -- "Optional" --> Groq["Groq Whisper / TTS"]
 ```
 
 - **Drizzle ORM is the single source of truth**: All 34 tables, foreign keys, indexes, CHECK constraints, and relations live in [`server/src/db/schema/`](server/src/db/schema). No SQLAlchemy models or Alembic migrations are used by the application.
@@ -88,21 +91,21 @@ voxprep-ai/
 │       ├── components/        UI primitives, layout, providers, audio & video widgets
 │       └── lib/api/           Typed REST client (apiRequest, authApi, workspaceApi, staffApi, adminApi)
 ├── server/                    TypeScript Express API + Drizzle ORM
-│   ├── drizzle/               Reviewed SQL migrations (0000..0003) + _journal.json
+│   ├── drizzle/               Reviewed SQL migrations (0000..0005) + meta/_journal.json
 │   ├── drizzle.config.ts      Drizzle Kit configuration
 │   ├── scripts/               local-postgres.ts, db-inspect.ts, db-reset.ts, import-sqlite.ts
 │   ├── src/
 │   │   ├── db/schema/         34 Drizzle tables + relations
 │   │   ├── lib/               logger.ts (Pino), audit.ts, auth.ts, storage.ts, security.ts, rateLimit.ts
-│   │   ├── routes/            auth, workspace, questions, interviews, liveInterviews, staff, mlLab, admin
-│   │   └── services/          aiClient, assessment, dashboard, interviewService, liveInterview, performance
+│   │   ├── routes/            auth, workspace, questions, interviews, liveInterviews, staff, admin, mlLab (API only: prompt registry; no UI)
+│   │   └── services/          aiClient, answerEvaluation, assessment, dashboard, interviewService, liveInterview, performance, prompts
 │   └── tests/                 PostgreSQL integration test suites (Vitest + Supertest)
 ├── ai-service/                Stateless Python FastAPI AI/speech service
 │   ├── app/
 │   │   ├── main.py            FastAPI entrypoint + request logging middleware
 │   │   ├── logging_config.py  Structured JSON logger with secret redaction
 │   │   ├── api/               /v1 endpoints: audio, asr, metrics, text, llm, qa, interviewer, tts
-│   │   └── services/          Audio analysis, VAD, ASR adapters, evaluator, Groq client
+│   │   └── services/          Audio analysis, VAD, ASR adapters, LLM judge (evaluation/judge.py), LLM providers, resume/JD documents
 │   └── tests/                 pytest unit & API contract tests
 ├── scripts/                   dev-all.mjs, dev-stack.sh
 └── docs/                      DATABASE.md, AI_SERVICE_CONTRACT.md, MIGRATION_DRIZZLE.md
@@ -159,8 +162,14 @@ python3 -c "import secrets; print('AI_SERVICE_TOKEN=' + secrets.token_urlsafe(32
 | `RATE_LIMIT_ENABLED` | `server/` | No | `1` (default) enables login & registration rate limits |
 | `AUTH_MAX_FAILED_LOGINS` | `server/` | No | Failed login limit per IP+email window (default `8`) |
 | `AUTH_MAX_REGISTRATIONS_PER_HOUR` | `server/` | No | Registration limit per IP per hour (default `30`) |
-| `GROQ_API_KEY` | `ai-service/` | Optional | Groq API key; enables LLM evaluation, JD analysis, and live interviewer |
+| `GROQ_API_KEY` | `ai-service/` | Optional | Groq API key; enables question generation, JD analysis, the live interviewer, and (by default) answer evaluation |
 | `GROQ_MODEL` | `ai-service/` | Optional | Groq chat model ID (required with `GROQ_API_KEY` to enable LLM mode) |
+| `EVAL_PROVIDER` | `ai-service/` | Optional | Answer-evaluation provider: `groq`, `gemini`, `openrouter`, `openai`, or `openai_compatible` (defaults to `groq` when `GROQ_API_KEY` is set) |
+| `EVAL_MODEL` | `ai-service/` | Optional | Judge model ID (defaults to `GROQ_MODEL` for `groq`) |
+| `EVAL_API_KEY`, `EVAL_BASE_URL` | `ai-service/` | Optional | Judge key (defaults to the provider's own key, e.g. `GEMINI_API_KEY`) and base URL (required for `openai_compatible`) |
+| `EVAL_FALLBACK_PROVIDER`, `EVAL_FALLBACK_MODEL` | `ai-service/` | Optional | Second provider tried when the first fails |
+| `EVAL_TIMEOUT_S`, `EVAL_MAX_RETRIES`, `EVAL_MAX_WAIT_S` | `ai-service/` | Optional | Judge timeout, retries, and max wait honouring a provider's `retry-after` on 429 |
+| `EVAL_ALLOW_HEURISTIC` | `ai-service/` | Dev only | `1` enables a labelled offline keyword rubric when no LLM is configured |
 | `GROQ_ASR_MODEL` | `ai-service/` | Optional | Groq Whisper model ID for server-side speech transcription |
 | `GROQ_TTS_MODEL`, `GROQ_TTS_VOICE` | `ai-service/` | Optional | Groq TTS model & voice for server-generated interviewer audio |
 | `ALLOW_MOCK_ASR` | `server/`, `ai-service/` | No | `0` in production (`1` only in tests/demos) |
@@ -415,7 +424,7 @@ npm test
 
 Latest verified test results:
 - **`server/`**: `tsc --noEmit` clean; **8 test files, 116 tests passed** (9 live AI-service integration tests skipped when `AI_SERVICE_LIVE_URL` is unset), covering Drizzle CRUD, foreign keys/cascades, migrations, JWT auth & revocation, RBAC, reviewer assignment scoping, practice attempts, and structured audit logs.
-- **`ai-service/`**: **99 passed**, 5 skipped (optional local ASR engines / live Groq).
+- **`ai-service/`**: **113 passed**, 5 skipped (optional local ASR engines / live Groq), including LLM-judge and resume/JD document tests.
 - **`frontend/`**: **14 passed**, Next.js production build clean (`26/26` routes).
 
 ---
@@ -432,7 +441,7 @@ Latest verified test results:
 | `AI service unreachable` | `ai-service` not running or wrong `PYTHON_AI_SERVICE_URL` | Start `npm run dev:ai` and ensure `AI_SERVICE_TOKEN` matches in `.env` |
 | `ModuleNotFoundError` in Python | Virtualenv not activated or deps not installed | Recreate `.venv` and run `pip install -r ai-service/requirements.txt` |
 | Drizzle Studio won't connect | `DATABASE_URL` missing in `server/` env | Ensure root `.env` exists (loaded by `server/src/config.ts`) or export `DATABASE_URL` |
-| Heuristic fallback instead of Groq LLM | `GROQ_API_KEY` or `GROQ_MODEL` is empty | Set **both** `GROQ_API_KEY` and `GROQ_MODEL` in `.env` and restart `ai-service` |
+| Answers show **Evaluation failed** | No judge provider configured, or the provider returned errors | Set `GROQ_API_KEY` + `GROQ_MODEL` (or `EVAL_PROVIDER` + `EVAL_MODEL` + its key) in `.env`, restart `ai-service`, then use **Retry** on the answer |
 
 ---
 
@@ -462,7 +471,7 @@ Configure these in **Vercel Dashboard → Project → Settings → Environment V
 - `MIGRATE_ON_START=1` — Applies Drizzle migrations automatically on cold start (or run manually before rollout)
 - `VERCEL_SUPPORT_LARGE_FUNCTIONS=1` — Enables large Python bundles (`librosa` / `numpy` / `scipy`)
 - `AI_SERVICE_SKIP_DOTENV=1`
-- Optional AI upgrades: `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_ASR_MODEL`, `GROQ_TTS_MODEL`, `GROQ_TTS_VOICE`
+- AI: `GROQ_API_KEY`, `GROQ_MODEL`, and the `EVAL_*` judge settings (without a provider, answers are saved as *evaluation failed*). Optional: `GROQ_ASR_MODEL`, `GROQ_TTS_MODEL`, `GROQ_TTS_VOICE`
 - Do **not** set `NEXT_PUBLIC_API_URL` in production when deploying via Vercel Services — `frontend` defaults to same-origin (`""`) in production so `/api/*` routes seamlessly to `server`.
 
 ### 3. Production Database Setup (Neon via Vercel CLI)

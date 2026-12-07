@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, BarChart3, CheckCircle2, FileSearch, Lock, Mic, ScanSearch, ShieldCheck, UserCheck } from "lucide-react";
 import { Faq, Reveal } from "@/components/landing/Interactive";
 import { LiveInterviewDemo } from "@/components/landing/LiveInterviewDemo";
-import { FlightPath, FlipCards, HandNote, Integrations, LiveComposer, Scribble } from "@/components/landing/Notebook";
+import { FlightPath, FlipCards, HandNote, LiveComposer, Scribble } from "@/components/landing/Notebook";
 import { PublicFooter, PublicNavbar } from "@/components/layout/PublicChrome";
 import { getDefaultRouteForRole, useAuth } from "@/components/providers/AuthProvider";
 import { Button, ButtonLink } from "@/components/ui/Primitives";
@@ -205,16 +205,6 @@ export default function HomePage() {
             </div>
             <Reveal delay={160}>
               <LiveInterviewDemo />
-            </Reveal>
-          </div>
-        </section>
-
-        {/* Integrations */}
-        <section className="border-y border-borderc bg-surface-card px-4 py-16 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-6xl">
-            <SectionHead center eyebrow="under the hood" title="Real engines, not a black box" />
-            <Reveal delay={100} className="mt-10">
-              <Integrations />
             </Reveal>
           </div>
         </section>

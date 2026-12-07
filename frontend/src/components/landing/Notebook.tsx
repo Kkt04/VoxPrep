@@ -328,23 +328,3 @@ export function FlipCards() {
     </div>
   );
 }
-
-/* ------------------------------------------------------------ integrations */
-
-const STACK = ["Groq LLM", "faster-whisper", "Vosk", "WebRTC VAD", "JiWER", "PostgreSQL", "Drizzle ORM", "Next.js"];
-
-export function Integrations() {
-  const [hover, setHover] = useState<number | null>(null);
-  return (
-    <ul className="flex flex-wrap items-center justify-center gap-x-3 gap-y-4">
-      {STACK.map((s, i) => (
-        <li key={s} className="relative" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
-          <span className="relative z-10 inline-block rounded-lg border border-dashed border-borderc-control bg-surface-card px-4 py-2 font-hand text-2xl text-content-secondary transition-colors hover:text-content-primary">
-            {s}
-          </span>
-          {hover === i && <Scribble variant="circle" className="pointer-events-none absolute -inset-x-3 -inset-y-2 z-20 h-[calc(100%+16px)] w-[calc(100%+24px)] text-primary" />}
-        </li>
-      ))}
-    </ul>
-  );
-}
